@@ -1,49 +1,36 @@
 import { useState, useCallback, useRef, useEffect, ReactNode, MouseEvent } from 'react';
 // Refreshing TS server
 import NavigationButtons from './components/NavigationButtons';
-import Introduction from './components/Introduction';
-import FormulaPresentation from './components/FormulaPresentation';
 import SurfaceAreaCubes from './components/SurfaceAreaCubes';
 import SurfaceAreaCuboids from './components/SurfaceAreaCuboids';
 import SurfaceAreaCylinders from './components/SurfaceAreaCylinders';
 import SurfaceAreaPrisms from './components/SurfaceAreaPrisms';
-import RealLifeProblems from './components/RealLifeProblems';
-import AssessmentQuiz from './components/AssessmentQuiz';
 import Reflection from './components/Reflection';
 import AreaCircle from './components/AreaCircle';
 import AreaSector from './components/AreaSector';
-import UnitConversions from './components/UnitConversions';
-import UnitsOfMeasurement from './components/UnitsOfMeasurement';
-import { Section, CommonProps } from './components/types';
+import { Section, CommonProps } from './types';
 
 interface NavItem extends Section {
     isDropdown?: boolean;
 }
 
 function App() {
-    const [current, setCurrent] = useState<string>('intro');
+    const [current, setCurrent] = useState<string>('cubes');
     const [completed, setCompleted] = useState<string[]>([]);
-    const [quizScore, setQuizScore] = useState<number | null>(null);
     const [dropdownOpen, setDropdownOpen] = useState<boolean>(false);
     const dropdownRef = useRef<HTMLDivElement>(null);
 
     const sections: Section[] = [
-        { id: 'intro', name: 'Introduction', icon: '' },
-        { id: 'pre-assessment', name: 'Pre-assessment', icon: '' },
         { id: 'cubes', name: 'Cubes', icon: '' },
         { id: 'cuboids', name: 'Cuboids', icon: '' },
         { id: 'cylinders', name: 'Cylinders', icon: '' },
         { id: 'prisms', name: 'Prisms', icon: '' },
-        { id: 'units-measurement', name: 'Units of Measurement', icon: '' },
-        { id: 'unit-conversions', name: 'Unit Conversions', icon: '' },
         { id: 'circle-area', name: 'Circle Area', icon: '' },
         { id: 'sector-area', name: 'Sector Area', icon: '' },
-        { id: 'reallife', name: 'Observation & Analysis', icon: '' },
-        { id: 'assessment', name: 'Post-assessment', icon: '' },
         { id: 'reflection', name: 'Applications', icon: '' },
     ];
 
-    const experiments = ['cubes', 'cuboids', 'cylinders', 'prisms', 'units-measurement', 'unit-conversions', 'circle-area', 'sector-area'];
+    const experiments = ['cubes', 'cuboids', 'cylinders', 'prisms', 'circle-area', 'sector-area'];
 
     const markDone = useCallback((id: string) => {
         setCompleted(prev => prev.includes(id) ? prev : [...prev, id]);
@@ -74,18 +61,12 @@ function App() {
     const renderSection = () => {
         const props: CommonProps = { markDone, navBtn };
         switch (current) {
-            case 'intro': return <Introduction {...props} />;
-            case 'pre-assessment': return <FormulaPresentation {...props} />; // Using Theory as Pre-assessment for now
             case 'cubes': return <SurfaceAreaCubes {...props} />;
             case 'cuboids': return <SurfaceAreaCuboids {...props} />;
             case 'cylinders': return <SurfaceAreaCylinders {...props} />;
             case 'prisms': return <SurfaceAreaPrisms {...props} />;
-            case 'units-measurement': return <UnitsOfMeasurement {...props} />;
-            case 'unit-conversions': return <UnitConversions {...props} />;
             case 'circle-area': return <AreaCircle {...props} />;
             case 'sector-area': return <AreaSector {...props} />;
-            case 'reallife': return <RealLifeProblems {...props} />;
-            case 'assessment': return <AssessmentQuiz markDone={markDone} navBtn={navBtn} score={quizScore} setScore={setQuizScore} />;
             case 'reflection': return <Reflection {...props} />;
             default: return null;
         }
@@ -94,11 +75,7 @@ function App() {
     const isExperimentActive = experiments.includes(current);
 
     const mainNavItems: NavItem[] = [
-        { id: 'intro', name: 'Introduction' },
-        { id: 'pre-assessment', name: 'Pre-assessment' },
         { id: 'activities', name: 'Activities', isDropdown: true },
-        { id: 'reallife', name: 'Observation & Analysis' },
-        { id: 'assessment', name: 'Post-assessment' },
     ];
 
     return (
@@ -114,23 +91,34 @@ function App() {
             <header style={{
                 background: '#0061a8',
                 color: 'white',
-                padding: '0.5rem 2rem',
+                padding: '0',
                 display: 'flex',
-                alignItems: 'center',
+                alignItems: 'stretch',
                 justifyContent: 'space-between',
                 boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
                 zIndex: 1000,
-                height: '80px'
+                height: '60px'
             }}>
+                <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    padding: '0 2rem',
+                    fontSize: '1.25rem',
+                    fontWeight: 700,
+                    textTransform: 'uppercase',
+                    letterSpacing: '1px'
+                }}>
+                    Surface Area
+                </div>
 
                 {/* Navigation Tabs */}
-                <nav style={{ display: 'flex', height: '100%', alignItems: 'stretch', width: '100%' }}>
+                <nav style={{ display: 'flex', height: '100%', alignItems: 'stretch' }}>
                     {mainNavItems.map((item) => {
                         const isActive = current === item.id || (item.isDropdown && isExperimentActive);
                         const isDone = completed.includes(item.id) || (item.isDropdown && experiments.every(e => completed.includes(e)));
 
                         return (
-                            <div key={item.id} style={{ position: 'relative', display: 'flex', flex: 1 }} ref={item.isDropdown ? dropdownRef : null}>
+                            <div key={item.id} style={{ position: 'relative', display: 'flex' }} ref={item.isDropdown ? dropdownRef : null}>
                                 <button
                                     onClick={() => {
                                         if (item.isDropdown) {
@@ -142,26 +130,24 @@ function App() {
                                     }}
                                     style={{
                                         display: 'flex',
-                                        flexDirection: 'column',
                                         alignItems: 'center',
                                         justifyContent: 'center',
-                                        padding: '0 1rem',
+                                        padding: '0 2rem',
                                         border: 'none',
                                         background: isActive ? '#3498db' : 'transparent',
                                         color: 'white',
                                         cursor: 'pointer',
-                                        fontWeight: 500,
-                                        fontSize: '0.95rem',
+                                        fontWeight: 600,
+                                        fontSize: '1rem',
                                         transition: 'all 0.2s ease',
                                         whiteSpace: 'nowrap',
                                         position: 'relative',
-                                        height: '100%',
-                                        width: '100%'
+                                        height: '100%'
                                     }}
                                 >
-                                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                        {item.name}
-                                        {item.isDropdown && <span style={{ fontSize: '0.7rem', marginLeft: '2px' }}>▼</span>}
+                                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                        {item.isDropdown ? `Activity: ${sections.find(s => s.id === current)?.name || 'Select'}` : item.name}
+                                        {item.isDropdown && <span style={{ fontSize: '0.8rem' }}>▼</span>}
                                         {completed.includes(item.id) && (
                                             <div style={{
                                                 position: 'absolute',
