@@ -1,0 +1,324 @@
+import { useState, useRef, useEffect, useCallback } from 'react';
+import { CommonProps } from '../types';
+import CuboidSVG from './visualizations/CuboidSVG';
+import RulerSVG from './visualizations/RulerSVG';
+
+// ── Generic Draggable Component ──────────────────────────────────────────
+interface DraggableProps {
+    pos: { x: number; y: number };
+    onPosChange: (p: { x: number; y: number }) => void;
+    zIndex?: number;
+    children: React.ReactNode;
+    getContainer: () => HTMLDivElement | null;
+    fullContainment?: boolean;
+}
+
+function Draggable({ pos, onPosChange, zIndex = 40, children, getContainer, fullContainment = true }: DraggableProps) {
+    const [dragging, setDragging] = useState(false);
+    const offset = useRef({ x: 0, y: 0 });
+    const selfRef = useRef<HTMLDivElement>(null);
+
+    const onMouseDown = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        const container = getContainer();
+        if (!container) return;
+        const r = container.getBoundingClientRect();
+        offset.current = {
+            x: e.clientX - r.left - pos.x,
+            y: e.clientY - r.top - pos.y,
+        };
+        setDragging(true);
+    };
+
+    const onMouseMove = useCallback((e: globalThis.MouseEvent) => {
+        if (!dragging) return;
+        const container = getContainer();
+        if (!container || !selfRef.current) return;
+
+        const cr = container.getBoundingClientRect();
+        const sw = selfRef.current.offsetWidth;
+        const sh = selfRef.current.offsetHeight;
+
+        const rawX = e.clientX - cr.left - offset.current.x;
+        const rawY = e.clientY - cr.top - offset.current.y;
+
+        const maxX = fullContainment ? cr.width - sw : cr.width;
+        const maxY = fullContainment ? cr.height - sh : cr.height;
+
+        const clampedX = Math.max(0, Math.min(rawX, maxX));
+        const clampedY = Math.max(0, Math.min(rawY, maxY));
+
+        onPosChange({ x: clampedX, y: clampedY });
+    }, [dragging, onPosChange, getContainer, fullContainment]);
+
+    const onMouseUp = useCallback(() => setDragging(false), []);
+
+    useEffect(() => {
+        window.addEventListener('mousemove', onMouseMove);
+        window.addEventListener('mouseup', onMouseUp);
+        return () => {
+            window.removeEventListener('mousemove', onMouseMove);
+            window.removeEventListener('mouseup', onMouseUp);
+        };
+    }, [onMouseMove, onMouseUp]);
+
+    return (
+        <div
+            ref={selfRef}
+            onMouseDown={onMouseDown}
+            className="absolute"
+            style={{
+                left: pos.x,
+                top: pos.y,
+                zIndex,
+                cursor: dragging ? 'grabbing' : 'grab',
+                userSelect: 'none',
+            }}
+        >
+            {children}
+        </div>
+    );
+}
+
+// RulerSVG imported from visualizations
+
+function SurfaceAreaCubes({ markDone, navBtn }: CommonProps) {
+    const [side, setSide] = useState(6);
+
+    const [inputSide, setInputSide] = useState('');
+    const [substitution, setSubstitution] = useState('');
+    const [userSA, setUserSA] = useState('');
+    const [feedback, setFeedback] = useState<'correct' | 'dim_wrong' | 'sub_wrong' | 'sa_wrong' | null>(null);
+
+    const [rulerPos, setRulerPos] = useState({ x: 150, y: 500 });
+    const [rulerAngle, setRulerAngle] = useState(0);
+    const [cuboidPos, setCuboidPos] = useState({ x: 150, y: 150 });
+
+    const rotateDrag = useRef({ active: false, angleOffset: 0 });
+    const workspaceRef = useRef<HTMLDivElement>(null);
+
+    const getContainer = () => workspaceRef.current;
+
+    const handleRotateMouseDown = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        e.preventDefault();
+        const container = workspaceRef.current;
+        if (!container) return;
+        const r = container.getBoundingClientRect();
+        const mouseAngle = Math.atan2(
+            e.clientY - r.top - rulerPos.y,
+            e.clientX - r.left - rulerPos.x
+        ) * (180 / Math.PI);
+        rotateDrag.current = { active: true, angleOffset: rulerAngle - mouseAngle };
+    };
+
+    const handleRotateMouseMove = useCallback((e: globalThis.MouseEvent) => {
+        if (!rotateDrag.current.active) return;
+        const container = workspaceRef.current;
+        if (!container) return;
+        const r = container.getBoundingClientRect();
+        const mouseAngle = Math.atan2(
+            e.clientY - r.top - rulerPos.y,
+            e.clientX - r.left - rulerPos.x
+        ) * (180 / Math.PI);
+        setRulerAngle(mouseAngle + rotateDrag.current.angleOffset);
+    }, [rulerPos.x, rulerPos.y, rulerAngle]);
+
+    const handleRotateMouseUp = useCallback(() => {
+        rotateDrag.current.active = false;
+    }, []);
+
+    useEffect(() => {
+        window.addEventListener('mousemove', handleRotateMouseMove);
+        window.addEventListener('mouseup', handleRotateMouseUp);
+        return () => {
+            window.removeEventListener('mousemove', handleRotateMouseMove);
+            window.removeEventListener('mouseup', handleRotateMouseUp);
+        };
+    }, [handleRotateMouseMove, handleRotateMouseUp]);
+
+    const checkAnswer = () => {
+        const measuredSide = Number(inputSide);
+
+        const isMeasurementsCorrect = Math.abs(measuredSide - side) <= 0.2;
+        
+        // Check substitution
+        const normalizedSub = substitution.replace(/\s+/g, '').replace(/x/g, '*').replace(/X/g, '*');
+        const isSubCorrect = normalizedSub.includes('6*') && 
+                             (normalizedSub.includes(`${measuredSide}*${measuredSide}`) || 
+                              normalizedSub.includes(`${measuredSide}^2`) ||
+                              normalizedSub.includes(`${measuredSide}**2`));
+
+        const expectedSA = 6 * (measuredSide * measuredSide);
+        const isSACorrect = Math.abs(Number(userSA) - expectedSA) < 0.1;
+
+        if (isMeasurementsCorrect && isSubCorrect && isSACorrect) {
+            setFeedback('correct');
+            markDone('cubes');
+        } else if (!isMeasurementsCorrect) {
+            setFeedback('dim_wrong');
+        } else if (!isSubCorrect) {
+            setFeedback('sub_wrong');
+        } else {
+            setFeedback('sa_wrong');
+        }
+    };
+
+    return (
+        <div className="relative select-none">
+
+            <div className="flex flex-col lg:flex-row gap-8 items-stretch">
+                <div className="w-full lg:w-72 flex-shrink-0 space-y-4">
+                    <div className="bg-white border border-slate-200 rounded-none p-6 shadow-sm">
+                        <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+                            <span className="bg-[#0061a8]/10 text-[#0061a8] font-bold w-7 h-7 rounded-none flex items-center justify-center text-sm">C</span>
+                            Procedure
+                        </h3>
+                        <ul className="space-y-4 text-sm text-slate-600 leading-relaxed">
+                            <li className="flex gap-3">
+                                <span className="text-[#0061a8] font-bold">1.</span>
+                                <span>Modify the <strong>Side Length (a)</strong> using the slider.</span>
+                            </li>
+                            <li className="flex gap-3">
+                                <span className="text-[#0061a8] font-bold">2.</span>
+                                <span>Align the ruler with an edge to measure its length.</span>
+                            </li>
+                            <li className="flex gap-3">
+                                <span className="text-[#0061a8] font-bold">3.</span>
+                                <span>Calculate the total <strong>Surface Area</strong> using SA = 6a².</span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div className="flex-1 w-full flex flex-col min-h-[600px]">
+                    <div
+                        ref={workspaceRef}
+                        className="bg-slate-50 rounded-none relative overflow-hidden border border-slate-200 shadow-inner flex-1"
+                    >
+                        {/* Sliders Overlay */}
+                        <div className="absolute top-4 right-4 z-40 bg-white/90 backdrop-blur-sm border border-slate-200 rounded-none p-4 shadow-sm w-96">
+                            <div className="space-y-4">
+                                <div className="flex items-center gap-4">
+                                    <span className="text-sm font-semibold text-slate-700 w-24">Side Length</span>
+                                    <input
+                                        type="range" min="2" max="10" value={side}
+                                        onChange={e => {
+                                            setSide(Number(e.target.value));
+                                            setFeedback(null);
+                                        }}
+                                        className="flex-1 h-2 bg-slate-100 rounded-none appearance-none cursor-pointer accent-blue-600"
+                                        style={{
+                                            background: `linear-gradient(to right, #3b82f6 0%, #3b82f6 ${(side - 2) / 8 * 100}%, #e2e8f0 ${(side - 2) / 8 * 100}%, #e2e8f0 100%)`
+                                        }}
+                                    />
+                                    <span className="text-xs font-mono font-bold w-20 text-slate-400 text-right flex items-center justify-end gap-1">
+                                        {feedback === 'correct' ? (
+                                            <span className="text-emerald-600 font-bold">🔓 {side} cm</span>
+                                        ) : (
+                                            <span className="text-[#0061a8] font-bold" title="Verify results to unlock values">🔒 ? cm</span>
+                                        )}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <Draggable pos={cuboidPos} onPosChange={setCuboidPos} zIndex={10} getContainer={getContainer}>
+                            <CuboidSVG l={side} w={side} h={side} PX={30} />
+                        </Draggable>
+
+                        <Draggable pos={rulerPos} onPosChange={setRulerPos} zIndex={50} getContainer={getContainer} fullContainment={false}>
+                            <div style={{ transform: `rotate(${rulerAngle}deg)`, transformOrigin: '0 50%' }}>
+                                <RulerSVG onRotateMouseDown={handleRotateMouseDown} />
+                            </div>
+                        </Draggable>
+                    </div>
+                </div>
+
+                <div className="w-full lg:w-80 flex-shrink-0 space-y-6">
+                    <div className="bg-[#0061a8] rounded-none p-6 shadow-sm text-white relative overflow-hidden">
+                        <div className="absolute top-0 right-0 p-4 opacity-10">
+                            <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                <rect x="3" y="3" width="18" height="18" rx="0" ry="0" />
+                            </svg>
+                        </div>
+                        <p className="text-[10px] font-bold uppercase tracking-[0.2em] opacity-70 mb-2">Formula</p>
+                        <p className="text-xl font-bold leading-tight">Surface Area = 6 × a²</p>
+                    </div>
+
+                    <div className="bg-white border border-slate-100 rounded-none p-6 shadow-sm space-y-8">
+                        {/* Measurements Section */}
+                        <div className="space-y-4">
+                            <h4 className="text-sm font-bold text-slate-800 tracking-tight">Measurements</h4>
+                            <div className="space-y-1.5">
+                                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">MEASURED SIDE (A) (CM)</label>
+                                <div className="relative group">
+                                    <input
+                                        type="text" value={inputSide}
+                                        placeholder="0.0"
+                                        onChange={e => { setInputSide(e.target.value); setFeedback(null); }}
+                                        className="w-full bg-[#f8fbff] border border-[#dce9f8] rounded-none px-4 py-3 text-sm focus:outline-none focus:border-[#00aeef] transition-colors"
+                                    />
+                                    <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[10px] font-bold text-[#b8d1eb]">cm</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Calculation Section */}
+                        <div className="space-y-4">
+                            <h4 className="text-sm font-bold text-slate-800 tracking-tight">
+                                Calculation (6 × a × a):
+                            </h4>
+                            <div className="space-y-1.5">
+                                <input
+                                    type="text" value={substitution}
+                                    placeholder="e.g. 6 * 5^2"
+                                    onChange={e => { setSubstitution(e.target.value); setFeedback(null); }}
+                                    className="w-full bg-[#f8fbff] border border-[#dce9f8] rounded-none px-4 py-3 text-sm focus:outline-none focus:border-[#00aeef] italic placeholder:text-slate-300"
+                                />
+                            </div>
+                        </div>
+
+                        {/* Total Result Section */}
+                        <div className="space-y-4">
+                            <h4 className="text-sm font-bold text-slate-800 tracking-tight">Total Surface Area:</h4>
+                            <div className="relative">
+                                <input
+                                    type="text" value={userSA}
+                                    placeholder="?"
+                                    onChange={e => { setUserSA(e.target.value); setFeedback(null); }}
+                                    className="w-full bg-[#f8fbff] border border-[#dce9f8] rounded-none px-4 py-4 text-xl font-bold text-slate-800 focus:outline-none focus:border-[#00aeef] placeholder:text-slate-300 transition-colors"
+                                />
+                                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-bold text-[#00aeef]">cm²</span>
+                            </div>
+                        </div>
+
+                        <button
+                            onClick={checkAnswer}
+                            disabled={!userSA || !inputSide || !substitution}
+                            className="w-full py-4 bg-slate-200 text-slate-500 rounded-none font-bold hover:bg-[#00aeef] hover:text-white transition-all disabled:opacity-50 active:scale-[0.98] shadow-sm"
+                        >
+                            Verify Results
+                        </button>
+
+                        {feedback === 'correct' && (
+                            <div className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-none p-4 text-center">Correct!</div>
+                        )}
+                        {feedback === 'dim_wrong' && (
+                            <div className="text-xs font-bold text-rose-600 bg-rose-50 border border-rose-100 rounded-none p-4 text-center">Check measurement.</div>
+                        )}
+                        {feedback === 'sub_wrong' && (
+                            <div className="text-xs font-bold text-amber-600 bg-amber-50 border border-amber-100 rounded-none p-4 text-center">Formula substitution incorrect.</div>
+                        )}
+                        {feedback === 'sa_wrong' && (
+                            <div className="text-xs font-bold text-amber-600 bg-amber-50 border border-amber-100 rounded-none p-4 text-center">Calculation error.</div>
+                        )}
+                    </div>
+                </div>
+            </div>
+            <div className="mt-12">{navBtn}</div>
+        </div>
+    );
+}
+
+export default SurfaceAreaCubes;

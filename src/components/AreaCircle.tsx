@@ -1,0 +1,602 @@
+import { useState, useRef, useCallback, useEffect, MouseEvent as RME } from 'react';
+import { CommonProps } from '../types';
+import CompassSVG from './visualizations/CompassSVG';
+import RulerSVG from './visualizations/RulerSVG';
+
+const PIX_PER_CM = 30;
+const RULER_W = 520;
+const RULER_H = 70;
+
+/* ── helpers ── */
+function dist(a: {x:number,y:number}, b: {x:number,y:number}) {
+    return Math.sqrt((a.x-b.x)**2 + (a.y-b.y)**2);
+}
+function snapR(px:number){ return Math.round(px/PIX_PER_CM*2)/2; } // snap to 0.5 cm
+
+/* ── CalcPanel ── */
+function CalcPanel({ radius, area }: { radius:number; area:number }) {
+    const [inp,setInp] = useState('');
+    const [ok,setOk] = useState<boolean|null>(null);
+    useEffect(()=>{ setInp(''); setOk(null); },[radius]);
+    const verify = () => {
+        const n = parseFloat(inp.replace(/[^0-9.]/g,''));
+        setOk(Math.abs(n-area)<0.5);
+    };
+    const blue = '#0061a8';
+    return (
+        <div style={{width:230,flexShrink:0,borderRadius:0,overflow:'hidden',boxShadow:'0 4px 24px rgba(0,0,0,.13)',background:'#fff',display:'flex',flexDirection:'column'}}>
+            <div style={{background:blue,padding:'16px 16px 12px',color:'#fff'}}>
+                <p style={{fontSize:10,fontWeight:700,letterSpacing:'1.5px',opacity:.85,margin:'0 0 6px'}}>FORMULA</p>
+                <p style={{fontSize:18,fontWeight:800,margin:'0 0 6px'}}>Area = π × r²</p>
+                <p style={{fontSize:11,opacity:.8,margin:0}}>π ≈ 3.142</p>
+            </div>
+            <div style={{padding:14,display:'flex',flexDirection:'column',gap:12}}>
+                <div>
+                    <p style={{fontSize:9,fontWeight:700,letterSpacing:'1px',color:'#64748b',margin:'0 0 4px'}}>RADIUS (R)</p>
+                    <div style={{border:'1.5px solid #e2e8f0',borderRadius:0,padding:'7px 10px',display:'flex',justifyContent:'space-between'}}>
+                        <span style={{fontWeight:700,color:'#1e293b'}}>{radius>0?radius.toFixed(1):'—'}</span>
+                        <span style={{color:'#94a3b8',fontSize:12}}>cm</span>
+                    </div>
+                </div>
+                <div>
+                    <p style={{fontSize:9,fontWeight:700,letterSpacing:'1px',color:'#64748b',margin:'0 0 4px'}}>R²</p>
+                    <div style={{border:'1.5px solid #e2e8f0',borderRadius:0,padding:'7px 10px',display:'flex',justifyContent:'space-between',background:'#f8fafc'}}>
+                        <span style={{fontWeight:700,color:'#1e293b'}}>{radius>0?(radius**2).toFixed(2):'—'}</span>
+                        <span style={{color:'#94a3b8',fontSize:12}}>cm²</span>
+                    </div>
+                </div>
+                <div>
+                    <p style={{fontSize:12,fontWeight:700,color:'#334155',margin:'0 0 5px'}}>Calculation (π × r²):</p>
+                    <input value={inp} onChange={e=>{setInp(e.target.value);setOk(null);}}
+                        placeholder={radius>0?`e.g. 3.14 × ${radius.toFixed(1)}²`:'Measure radius first'}
+                        style={{width:'100%',boxSizing:'border-box',border:`1.5px solid ${ok===null?'#e2e8f0':ok?'#22c55e':'#ef4444'}`,borderRadius:0,padding:'7px 10px',fontSize:13,outline:'none'}}/>
+                </div>
+                <div>
+                    <p style={{fontSize:12,fontWeight:700,color:'#334155',margin:'0 0 5px'}}>Total Area:</p>
+                    <div style={{border:'1.5px solid #e2e8f0',borderRadius:0,padding:'9px 10px',background:'#f8fafc',display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+                        <span style={{fontSize:18,fontWeight:700,color:'#1e293b'}}>{radius>0?area.toFixed(2):'?'}</span>
+                        {radius>0&&<span style={{fontSize:13,fontWeight:700,color:'#0288d1'}}>cm²</span>}
+                    </div>
+                </div>
+                <button onClick={verify} disabled={!inp.trim()||radius===0}
+                    style={{padding:'10px',borderRadius:0,border:'none',fontWeight:700,fontSize:13,cursor:inp.trim()&&radius>0?'pointer':'not-allowed',
+                        background:!inp.trim()||radius===0?'#e2e8f0':ok===true?'#22c55e':ok===false?'#ef4444':'#29b6f6',
+                        color:!inp.trim()||radius===0?'#94a3b8':'#fff',transition:'all .2s'}}>
+                    {ok===true?'✓ Correct!':ok===false?'✗ Try Again':'Verify Results'}
+                </button>
+                {ok===true&&<p style={{fontSize:11,color:'#16a34a',textAlign:'center',margin:'-4px 0 0'}}>Well done! A = {area.toFixed(2)} cm²</p>}
+                {ok===false&&<p style={{fontSize:11,color:'#dc2626',textAlign:'center',margin:'-4px 0 0'}}>Hint: 3.14 × {radius.toFixed(1)}² = {area.toFixed(2)}</p>}
+            </div>
+        </div>
+    );
+}
+
+/* ── inline Ruler SVG ── */
+function InlineRuler({width}:{width:number}){
+    const ticks=[];
+    const cmsTotal=Math.floor((width-40)/PIX_PER_CM);
+    for(let i=0;i<=cmsTotal;i++){
+        const x=20+i*PIX_PER_CM;
+        ticks.push(<line key={`c${i}`} x1={x} y1={0} x2={x} y2={20} stroke="#555" strokeWidth={2}/>);
+        ticks.push(<text key={`t${i}`} x={x} y={34} textAnchor="middle" fontSize={11} fill="#555" fontWeight="bold">{i}</text>);
+        if(i<cmsTotal) for(let j=1;j<10;j++){
+            const mx=x+j*(PIX_PER_CM/10);
+            ticks.push(<line key={`m${i}-${j}`} x1={mx} y1={0} x2={mx} y2={j===5?12:6} stroke="#999" strokeWidth={1}/>);
+        }
+    }
+    return(
+        <svg width={width} height={RULER_H} style={{display:'block',filter:'drop-shadow(0 2px 4px rgba(0,0,0,.15))'}}>
+            <rect width={width} height={RULER_H} rx={0} fill="#fef3c7" stroke="#d97706" strokeWidth={2}/>
+            <rect width={width} height={5} rx={0} fill="#fbbf24"/>
+            <g transform="translate(0,4)">{ticks}</g>
+            <text x={width-40} y={RULER_H/2+5} fontSize={10} fill="#d97706" fontStyle="italic" opacity={.6}>cm</text>
+        </svg>
+    );
+}
+
+
+
+/* ── Main Component ── */
+type Phase='measure'|'draw'|'done';
+
+export default function AreaCircle({ markDone, navBtn }: CommonProps) {
+    const wsRef = useRef<HTMLDivElement>(null);
+
+    const [rulerPos,  setRulerPos]  = useState({x:60, y:530});
+    const [rulerAngle, setRulerAngle] = useState(0);
+    const [pinPos,    setPinPos]    = useState({x:200,y:350});
+    const [pencilPos, setPencilPos] = useState({x:380,y:350});
+    const [radiusCm,  setRadiusCm]  = useState(0);
+    const [phase,     setPhase]     = useState<Phase>('measure');
+    const [isAutoAnimating, setIsAutoAnimating] = useState(false);
+
+    const [paths,       setPaths]       = useState<string[]>([]);
+    const [curPath,     setCurPath]     = useState('');
+    const [sweepTotal,  setSweepTotal]  = useState(0);
+
+    const dragRef = useRef<{who:'ruler'|'pin'|'pencil'|null, ox:number, oy:number}>({who:null,ox:0,oy:0});
+    const rotateDrag = useRef({ active: false, angleOffset: 0 });
+    const lastAngRef = useRef<number|null>(null);
+    const drawingRef = useRef(false);
+
+    const handleRotateMouseDown = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        e.preventDefault();
+        const r = wsRef.current!.getBoundingClientRect();
+        const mouseAngle = Math.atan2(
+            e.clientY - r.top - rulerPos.y,
+            e.clientX - r.left - rulerPos.x
+        ) * (180 / Math.PI);
+        rotateDrag.current = { active: true, angleOffset: rulerAngle - mouseAngle };
+    };
+
+    const handleRotateMouseMove = useCallback((e: globalThis.MouseEvent) => {
+        if (!rotateDrag.current.active) return;
+        const r = wsRef.current!.getBoundingClientRect();
+        const mouseAngle = Math.atan2(
+            e.clientY - r.top - rulerPos.y,
+            e.clientX - r.left - rulerPos.x
+        ) * (180 / Math.PI);
+        setRulerAngle(mouseAngle + rotateDrag.current.angleOffset);
+    }, [rulerPos.x, rulerPos.y, rulerAngle]);
+
+    const handleRotateMouseUp = useCallback(() => {
+        rotateDrag.current.active = false;
+    }, []);
+
+    useEffect(() => {
+        window.addEventListener('mousemove', handleRotateMouseMove);
+        window.addEventListener('mouseup', handleRotateMouseUp);
+        return () => {
+            window.removeEventListener('mousemove', handleRotateMouseMove);
+            window.removeEventListener('mouseup', handleRotateMouseUp);
+        };
+    }, [handleRotateMouseMove, handleRotateMouseUp]);
+
+    const toWS = (e:{clientX:number,clientY:number}) => {
+        const r = wsRef.current!.getBoundingClientRect();
+        return {x: e.clientX-r.left, y: e.clientY-r.top};
+    };
+
+    /* compute spread in px from pin and pencil positions */
+    const spreadPx = dist(pinPos, pencilPos);
+    const radiusDisplay = phase==='measure'? snapR(spreadPx) : radiusCm;
+    const area = Math.PI * radiusDisplay**2;
+
+    /* is pencil close to ruler? */
+    const checkPointOnRuler = (pp: {x:number, y:number}, yTol: number, minX: number) => {
+        const originX = rulerPos.x;
+        const originY = rulerPos.y + RULER_H/2;
+        const angleRad = (rulerAngle * Math.PI) / 180;
+        
+        const dx = pp.x - originX;
+        const dy = pp.y - originY;
+        
+        // Inverse rotation formula to check local bounds
+        const invX = originX + dx * Math.cos(-angleRad) - dy * Math.sin(-angleRad);
+        const invY = originY + dx * Math.sin(-angleRad) + dy * Math.cos(-angleRad);
+        
+        return Math.abs(invY - originY) <= yTol && invX >= originX + minX && invX <= originX + RULER_W;
+    };
+    const pencilOnRuler = (pp:{x:number,y:number}) => checkPointOnRuler(pp, RULER_H/2 + 20, 10);
+
+    /* pointer-events on the workspace div */
+    const onDown = useCallback((e: RME<HTMLDivElement>) => {
+        if(isAutoAnimating) return;
+        const pos = toWS(e);
+        const t = (e.target as HTMLElement);
+        const who = t.closest('[data-who]')?.getAttribute('data-who') as typeof dragRef.current.who;
+        if(!who) return;
+        e.preventDefault();
+
+        if(who==='pencil' && phase==='draw') {
+            drawingRef.current = true;
+            const ang = Math.atan2(pos.y-pinPos.y, pos.x-pinPos.x);
+            lastAngRef.current = ang;
+            const r = radiusCm*PIX_PER_CM;
+            const cp = {x: pinPos.x+Math.cos(ang)*r, y: pinPos.y+Math.sin(ang)*r};
+            setPencilPos(cp);
+            setCurPath(`M ${cp.x.toFixed(1)} ${cp.y.toFixed(1)}`);
+            dragRef.current = {who:'pencil', ox:0, oy:0};
+            return;
+        }
+
+        dragRef.current = {who, ox: pos.x-(who==='ruler'?rulerPos.x:who==='pin'?pinPos.x:pencilPos.x),
+                                oy: pos.y-(who==='ruler'?rulerPos.y:who==='pin'?pinPos.y:pencilPos.y)};
+    }, [phase, pinPos, pencilPos, rulerPos, radiusCm, isAutoAnimating]);
+
+    const onMove = useCallback((e: RME<HTMLDivElement>) => {
+        if(isAutoAnimating) return;
+        const {who,ox,oy} = dragRef.current;
+        if(!who) return;
+        e.preventDefault();
+        const pos = toWS(e);
+
+        if(who==='ruler') { setRulerPos({x:pos.x-ox, y:pos.y-oy}); return; }
+
+        if(who==='pin') {
+            const np = {x:pos.x-ox, y:pos.y-oy};
+            const ang = Math.atan2(pencilPos.y-pinPos.y, pencilPos.x-pinPos.x);
+            const r = dist(pinPos,pencilPos);
+            setPinPos(np);
+            setPencilPos({x:np.x+Math.cos(ang)*r, y:np.y+Math.sin(ang)*r});
+            return;
+        }
+
+        if(who==='pencil') {
+            if(phase==='draw' && drawingRef.current) {
+                const r = radiusCm*PIX_PER_CM;
+                const dx=pos.x-pinPos.x, dy=pos.y-pinPos.y;
+                const d=Math.sqrt(dx*dx+dy*dy)||r;
+                const cp = {x:pinPos.x+dx/d*r, y:pinPos.y+dy/d*r};
+                setPencilPos(cp);
+                const ang = Math.atan2(dy,dx);
+                if(lastAngRef.current!==null){
+                    let da=ang-lastAngRef.current;
+                    while(da>Math.PI) da-=2*Math.PI;
+                    while(da<-Math.PI) da+=2*Math.PI;
+                    setSweepTotal(p=>p+Math.abs(da)*180/Math.PI);
+                }
+                lastAngRef.current=ang;
+                setCurPath(p=>p+` L ${cp.x.toFixed(1)} ${cp.y.toFixed(1)}`);
+            } else if(phase==='measure') {
+                const np = {x:pos.x-ox, y:pos.y-oy};
+                /* if near ruler, snap Y to ruler surface */
+                if(pencilOnRuler(np)){
+                    np.y = rulerPos.y + RULER_H/2;
+                    /* clamp X so it can't go left of pin on ruler */
+                    np.x = Math.max(pinPos.x, np.x);
+                }
+                setPencilPos(np);
+            }
+            return;
+        }
+    }, [phase, pinPos, pencilPos, rulerPos, radiusCm, isAutoAnimating]);
+
+    const onUp = useCallback(() => {
+        const {who} = dragRef.current;
+        if(who==='pencil' && phase==='draw' && drawingRef.current){
+            drawingRef.current=false;
+            if(curPath) { setPaths(p=>[...p,curPath]); setCurPath(''); }
+            if(sweepTotal>=340){ setPhase('done'); markDone('circle-area'); }
+        }
+        dragRef.current={who:null,ox:0,oy:0};
+    }, [phase, curPath, sweepTotal, markDone]);
+
+    /* Auto 360° smooth animated draw sweep */
+    const startAutoDraw = () => {
+        if(phase!=='draw' || isAutoAnimating) return;
+        setIsAutoAnimating(true);
+        setSweepTotal(0);
+        setPaths([]);
+
+        const r = radiusCm * PIX_PER_CM;
+        const startAng = Math.atan2(pencilPos.y - pinPos.y, pencilPos.x - pinPos.x);
+        const totalSteps = 120; // 2 seconds animation at 60fps
+        let currentStep = 0;
+
+        let pathPoints = `M ${(pinPos.x + Math.cos(startAng) * r).toFixed(1)} ${(pinPos.y + Math.sin(startAng) * r).toFixed(1)}`;
+        setCurPath(pathPoints);
+
+        const step = () => {
+            currentStep++;
+            const t = currentStep / totalSteps;
+            const currentAng = startAng + t * (2 * Math.PI);
+
+            const cp = {
+                x: pinPos.x + Math.cos(currentAng) * r,
+                y: pinPos.y + Math.sin(currentAng) * r
+            };
+            setPencilPos(cp);
+            pathPoints += ` L ${cp.x.toFixed(1)} ${cp.y.toFixed(1)}`;
+            setCurPath(pathPoints);
+            setSweepTotal(t * 360);
+
+            if (currentStep < totalSteps) {
+                requestAnimationFrame(step);
+            } else {
+                setPaths([pathPoints]);
+                setCurPath('');
+                setSweepTotal(360);
+                setPhase('done');
+                setIsAutoAnimating(false);
+                markDone('circle-area');
+            }
+        };
+
+        requestAnimationFrame(step);
+    };
+
+    const spreadPxDisplay = radiusCm>0 ? radiusCm*PIX_PER_CM : spreadPx;
+    const pinToRuler = checkPointOnRuler(pinPos, 20, 0);
+    const showConfirm = phase==='measure' && snapR(spreadPx)>=0.5 && pencilOnRuler(pencilPos) && pinToRuler;
+
+    /* steps */
+    const stepsInfo = [
+        {id:1, label:'Drag ruler & compass to your working area'},
+        {id:2, label:'Place compass pin on 0 cm mark of ruler, drag pencil tip to measure radius'},
+        {id:3, label:'Click "Confirm Radius" then drag pencil to draw the circle'},
+    ];
+    const stepActive = phase==='measure'? (showConfirm?2:1) : phase==='draw'?3:3;
+
+    useEffect(()=>{ if(phase==='done') markDone('circle-area'); },[phase,markDone]);
+
+    return (
+        <div style={{display:'flex',flexDirection:'column',gap:16,fontFamily:'Arial,sans-serif',maxWidth:'100%'}}>
+            <h2 style={{margin:0,fontSize:22,fontWeight:700,color:'#1e293b'}}>Draw &amp; Calculate: Area of a Circle</h2>
+
+            <div style={{display:'flex',gap:12,height:660}}>
+                {/* LEFT: Steps */}
+                <div className="w-full lg:w-72 flex-shrink-0 space-y-4">
+                    <div className="bg-white border border-slate-200 rounded-none p-6 shadow-sm h-full flex flex-col">
+                        <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+                            <span className="bg-[#0061a8]/10 text-[#0061a8] w-7 h-7 rounded-none flex items-center justify-center text-sm font-bold">C</span>
+                            Procedure
+                        </h3>
+                        <ul className="space-y-4 text-sm text-slate-600 leading-relaxed flex-1">
+                            {stepsInfo.map((s,i)=>(
+                                <li key={s.id} className="flex gap-3 transition-opacity duration-300" style={{ opacity: stepActive<s.id?.5:1 }}>
+                                    <span className="text-[#0061a8] font-bold">{i+1}.</span>
+                                    <span style={{ color: stepActive===s.id?'#0061a8':'#475569', fontWeight: stepActive===s.id?600:400 }}>{s.label}</span>
+                                </li>
+                            ))}
+                        </ul>
+
+                        {phase==='done'&&(
+                            <div className="bg-emerald-50 border border-emerald-200 rounded-none p-3 mt-4">
+                                <p className="m-0 mb-1 font-bold text-emerald-600 text-sm">✓ Circle Complete!</p>
+                                <p className="m-0 text-xs text-emerald-700">r = {radiusCm} cm<br/>A = {area.toFixed(2)} cm²</p>
+                            </div>
+                        )}
+                    </div>
+                </div>
+
+                {/* CENTER: Workspace */}
+                <div ref={wsRef}
+                    onMouseDown={onDown} onMouseMove={onMove} onMouseUp={onUp} onMouseLeave={onUp}
+                    style={{flex:1,background:'#f0f4f8',borderRadius:0,border:'2px solid #cbd5e1',position:'relative',overflow:'hidden',cursor:'default',
+                        backgroundColor:'#f8fffc',
+                        backgroundImage:[
+                            'linear-gradient(rgba(59,130,246,0.25) 1px, transparent 1px)',
+                            'linear-gradient(90deg, rgba(59,130,246,0.25) 1px, transparent 1px)',
+                            'linear-gradient(rgba(59,130,246,0.08) 1px, transparent 1px)',
+                            'linear-gradient(90deg, rgba(59,130,246,0.08) 1px, transparent 1px)'
+                        ].join(','),
+                        backgroundSize:'100px 100px, 100px 100px, 20px 20px, 20px 20px',
+                        backgroundPosition:'-1px -1px, -1px -1px, -1px -1px, -1px -1px',userSelect:'none'}}>
+
+                    {/* Ink layer */}
+                    <svg style={{position:'absolute',inset:0,width:'100%',height:'100%',pointerEvents:'none',zIndex:5}}>
+                        {paths.map((p,i)=><path key={i} d={p} fill="none" stroke="#1d4ed8" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"/>)}
+                        {curPath&&<path d={curPath} fill="none" stroke="#1d4ed8" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"/>}
+                    </svg>
+
+                    {/* Ruler */}
+                    <div data-who="ruler" style={{position:'absolute',left:rulerPos.x,top:rulerPos.y,cursor:'grab',zIndex:10, transform: `rotate(${rulerAngle}deg)`, transformOrigin: '0 50%'}}>
+                        <RulerSVG onRotateMouseDown={handleRotateMouseDown} width={RULER_W} height={RULER_H} />
+                    </div>
+
+                    {/* Compass – positioned so pin tip aligns with pinPos */}
+                    {(() => {
+                        // Replicate CompassSVG geometry to find pin tip offset in SVG space
+                        const legLength = 200;
+                        const pxR = spreadPxDisplay;
+                        const clamped = Math.min(pxR, legLength * 1.8);
+                        const half = clamped / 2;
+                        const h = Math.sqrt(Math.max(0, legLength * legLength - half * half));
+                        const svgW = Math.max(300, clamped + 100);
+                        const cX = svgW / 2;
+                        const topY = 40;
+                        // Pin tip in SVG space: (cX - half, topY + h)
+                        // We want that point at pinPos on screen
+                        const left = pinPos.x - (cX - half);
+                        const top  = pinPos.y - (topY + h);
+                        const rotationAngle = (Math.atan2(pencilPos.y - pinPos.y, pencilPos.x - pinPos.x) * 180) / Math.PI;
+                        return (
+                            <div style={{position:'absolute', left, top, zIndex:15, pointerEvents:'none'}}>
+                                <CompassSVG 
+                                    radius={spreadPxDisplay / PIX_PER_CM} 
+                                    pixelsPerCm={PIX_PER_CM}
+                                    rotation={rotationAngle}
+                                />
+                            </div>
+                        );
+                    })()}
+
+                    {/* Glowing tactile hotspots overlaying the compass */}
+                    {(() => {
+                        const legLength = 200;
+                        const pxR = spreadPxDisplay;
+                        const clamped = Math.min(pxR, legLength * 1.8);
+                        const half = clamped / 2;
+                        const h = Math.sqrt(Math.max(0, legLength * legLength - half * half));
+                        const rotRad = Math.atan2(pencilPos.y - pinPos.y, pencilPos.x - pinPos.x);
+
+                        // Calculate hinge, top handle, and auto-draw badge coordinates
+                        const topHandleX = pinPos.x + half * Math.cos(rotRad) + (h + 30) * Math.sin(rotRad);
+                        const topHandleY = pinPos.y + half * Math.sin(rotRad) - (h + 30) * Math.cos(rotRad);
+
+                        const autoDrawX = pinPos.x + half * Math.cos(rotRad) + (h + 75) * Math.sin(rotRad);
+                        const autoDrawY = pinPos.y + half * Math.sin(rotRad) - (h + 75) * Math.cos(rotRad);
+
+                        return (
+                            <>
+                                {/* Auto Draw 360° Button (attached just above the top handle) */}
+                                {phase === 'draw' && !isAutoAnimating && (
+                                    <button
+                                        onClick={startAutoDraw}
+                                        style={{
+                                            position: 'absolute',
+                                            left: autoDrawX - 60,
+                                            top: autoDrawY - 15,
+                                            width: 120,
+                                            height: 30,
+                                            background: 'linear-gradient(135deg, #f59e0b, #d97706)',
+                                            color: '#fff',
+                                            border: '2px solid #fff',
+                                            borderRadius: 0,
+                                            fontSize: 11,
+                                            fontWeight: 'bold',
+                                            cursor: 'pointer',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            gap: 4,
+                                            boxShadow: '0 4px 10px rgba(217,119,6,0.3)',
+                                            zIndex: 35,
+                                            transition: 'all 0.2s',
+                                        }}
+                                        title="Click to draw the entire circle automatically"
+                                    >
+                                        ⚡ Auto Draw 360°
+                                    </button>
+                                )}
+
+                                {/* Auto-animating status badge */}
+                                {isAutoAnimating && (
+                                    <div
+                                        style={{
+                                            position: 'absolute',
+                                            left: autoDrawX - 60,
+                                            top: autoDrawY - 15,
+                                            width: 120,
+                                            height: 30,
+                                            background: '#1e293b',
+                                            color: '#f8fafc',
+                                            border: '2px solid #475569',
+                                            borderRadius: 0,
+                                            fontSize: 10,
+                                            fontWeight: 'bold',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            zIndex: 35,
+                                        }}
+                                    >
+                                        Drawing circle...
+                                    </div>
+                                )}
+
+                                {/* Top Handle Drag Grip (moves compass) */}
+                                {!isAutoAnimating && (
+                                    <div
+                                        data-who="pin"
+                                        style={{
+                                            position: 'absolute',
+                                            left: topHandleX - 40,
+                                            top: topHandleY - 12,
+                                            width: 80,
+                                            height: 24,
+                                            borderRadius: 0,
+                                            background: 'rgba(30, 41, 59, 0.95)',
+                                            border: '1.5px solid #64748b',
+                                            color: '#cbd5e1',
+                                            fontSize: 9,
+                                            fontWeight: 'bold',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            gap: 2,
+                                            cursor: 'grab',
+                                            boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
+                                            zIndex: 30,
+                                        }}
+                                        title="Drag here to move the compass"
+                                    >
+                                        <span>✥ Move</span>
+                                    </div>
+                                )}
+
+                                {/* Pin Needle point indicator (at pinPos) */}
+                                {!isAutoAnimating && (
+                                    <div
+                                        data-who="pin"
+                                        style={{
+                                            position: 'absolute',
+                                            left: pinPos.x - 12,
+                                            top: pinPos.y - 12,
+                                            width: 24,
+                                            height: 24,
+                                            borderRadius: '50%',
+                                            background: 'transparent',
+                                            cursor: 'crosshair',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            zIndex: 30,
+                                        }}
+                                        title="Compass Pin (Center of Circle)"
+                                    />
+                                )}
+
+                                {/* Pencil lead tip target (at pencilPos) */}
+                                {!isAutoAnimating && (
+                                    <div
+                                        data-who="pencil"
+                                        style={{
+                                            position: 'absolute',
+                                            left: pencilPos.x - 14,
+                                            top: pencilPos.y - 14,
+                                            width: 28,
+                                            height: 28,
+                                            borderRadius: '50%',
+                                            background: 'transparent',
+                                            cursor: phase === 'draw' ? 'crosshair' : 'ew-resize',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            zIndex: 30,
+                                        }}
+                                        title={phase === 'draw' ? 'Drag directly here to draw circle' : 'Drag pencil to adjust radius'}
+                                    />
+                                )}
+                            </>
+                        );
+                    })()}
+
+                    {/* Radius reading label (when measuring) */}
+                    {phase==='measure' && pencilOnRuler(pencilPos) && snapR(spreadPx)>0 && (
+                        <div style={{position:'absolute',left:pencilPos.x+12,top:pencilPos.y-28,background:'#fff',border:'1.5px solid #3b82f6',borderRadius:0,padding:'2px 8px',fontSize:12,fontWeight:700,color:'#1d4ed8',zIndex:25,pointerEvents:'none'}}>
+                            r = {snapR(spreadPx).toFixed(1)} cm
+                        </div>
+                    )}
+
+                    {/* Confirm radius button */}
+                    {showConfirm && (
+                        <div style={{position:'absolute',bottom:20,left:'50%',transform:'translateX(-50%)',zIndex:30}}>
+                            <button onClick={() => {
+                                const r = snapR(dist(pinPos,pencilPos));
+                                if(r<0.5) return;
+                                setRadiusCm(r);
+                                setPhase('draw');
+                                setSweepTotal(0);
+                                setPaths([]); setCurPath('');
+                            }}
+                                style={{padding:'10px 28px',background:'#3b82f6',color:'#fff',border:'none',borderRadius:0,fontWeight:700,fontSize:14,cursor:'pointer',boxShadow:'0 4px 14px rgba(59,130,246,.4)'}}>
+                                Confirm Radius ({snapR(spreadPx).toFixed(1)} cm) →
+                            </button>
+                        </div>
+                    )}
+
+                    {/* Draw hint */}
+                    {phase==='draw' && sweepTotal<340 && (
+                        <div style={{position:'absolute',top:14,left:'50%',transform:'translateX(-50%)',background:'rgba(255,255,255,.9)',backdropFilter:'blur(4px)',border:'1.5px solid #e2e8f0',borderRadius:0,padding:'6px 16px',fontSize:12,fontWeight:600,color:'#475569',zIndex:25,pointerEvents:'none',whiteSpace:'nowrap'}}>
+                            ✏️ Drag the pencil handle around the pin to draw the circle ({Math.min(100,Math.round(sweepTotal/340*100))}%)
+                        </div>
+                    )}
+
+                    {phase==='done' && (
+                        <div style={{position:'absolute',top:14,left:'50%',transform:'translateX(-50%)',background:'#f0fdf4',border:'1.5px solid #86efac',borderRadius:0,padding:'6px 16px',fontSize:13,fontWeight:700,color:'#16a34a',zIndex:25,pointerEvents:'none',whiteSpace:'nowrap'}}>
+                            ✓ Circle drawn! r = {radiusCm} cm
+                        </div>
+                    )}
+                </div>
+
+                {/* RIGHT: CalcPanel */}
+                <CalcPanel radius={radiusDisplay} area={area}/>
+            </div>
+
+            <div style={{display:'flex',justifyContent:'center',marginTop:8}}>{navBtn}</div>
+        </div>
+    );
+}
