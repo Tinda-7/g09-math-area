@@ -178,22 +178,21 @@ function SurfaceAreaCuboids({ markDone, navBtn }: CommonProps) {
 
             <div className="flex flex-col lg:flex-row gap-8 items-stretch">
                 <div className="w-full lg:w-72 flex-shrink-0 space-y-4">
-                    <div className="bg-white border border-slate-200 rounded-none p-6 shadow-sm">
+                    <div className="bg-white rounded-none p-6">
                         <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
-                            <span className="bg-indigo-100 text-indigo-700 w-7 h-7 rounded-none flex items-center justify-center text-sm">C</span>
                             Procedure
                         </h3>
                         <ul className="space-y-4 text-sm text-slate-600 leading-relaxed">
                             <li className="flex gap-3">
-                                <span className="text-indigo-500 font-bold">1.</span>
+                                <span className="text-black font-bold">1.</span>
                                 <span>Adjust <strong>Length</strong>, <strong>Width</strong>, and <strong>Height</strong> using sliders.</span>
                             </li>
                             <li className="flex gap-3">
-                                <span className="text-indigo-500 font-bold">2.</span>
+                                <span className="text-black font-bold">2.</span>
                                 <span>Measure each different edge using the ruler.</span>
                             </li>
                             <li className="flex gap-3">
-                                <span className="text-indigo-500 font-bold">3.</span>
+                                <span className="text-black font-bold">3.</span>
                                 <span>Calculate TSA = 2(lw + wh + hl).</span>
                             </li>
                         </ul>
@@ -252,12 +251,6 @@ function SurfaceAreaCuboids({ markDone, navBtn }: CommonProps) {
 
                 <div className="w-full lg:w-80 flex-shrink-0 space-y-6">
                     <div className="bg-[#0061a8] rounded-none p-6 shadow-sm text-white relative overflow-hidden">
-                        <div className="absolute top-0 right-0 p-4 opacity-10">
-                            <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                <rect x="2" y="5" width="20" height="14" rx="0" ry="0" />
-                                <line x1="2" y1="10" x2="22" y2="10" />
-                            </svg>
-                        </div>
                         <p className="text-[10px] font-bold uppercase tracking-[0.2em] opacity-70 mb-2">Formula</p>
                         <p className="text-xl font-bold leading-tight">Surface Area = 2(lw + wh + hl)</p>
                     </div>

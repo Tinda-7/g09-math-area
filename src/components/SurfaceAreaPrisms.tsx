@@ -202,30 +202,29 @@ function SurfaceAreaPrisms({ markDone, navBtn }: CommonProps) {
 
             <div className="flex flex-col lg:flex-row gap-8 items-stretch">
                 <div className="w-full lg:w-72 flex-shrink-0 space-y-4">
-                    <div className="bg-white border border-slate-200 rounded-none p-6 shadow-sm">
+                    <div className="bg-white rounded-none p-6">
                         <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
-                            <span className="bg-rose-100 text-rose-700 w-7 h-7 rounded-none flex items-center justify-center text-sm">P</span>
                             Procedure
                         </h3>
                         <ul className="space-y-4 text-sm text-slate-600 leading-relaxed">
                             <li className="flex gap-3">
-                                <span className="text-rose-500 font-bold">1.</span>
+                                <span className="text-black font-bold">1.</span>
                                 <span>Measure the <strong>perpendicular height</strong> and the <strong>base</strong> of the triangular cross-section.</span>
                             </li>
                             <li className="flex gap-3">
-                                <span className="text-rose-500 font-bold">2.</span>
+                                <span className="text-black font-bold">2.</span>
                                 <span>Calculate the <strong>area of a triangular face</strong> using ½(bh).</span>
                             </li>
                             <li className="flex gap-3">
-                                <span className="text-rose-500 font-bold">3.</span>
+                                <span className="text-black font-bold">3.</span>
                                 <span>Measure the <strong>length</strong> and <strong>width</strong> (slant edge) of each rectangular face.</span>
                             </li>
                             <li className="flex gap-3">
-                                <span className="text-rose-500 font-bold">4.</span>
+                                <span className="text-black font-bold">4.</span>
                                 <span>Calculate the <strong>area of two triangular faces</strong> by multiplying by 2.</span>
                             </li>
                             <li className="flex gap-3">
-                                <span className="text-rose-500 font-bold">5.</span>
+                                <span className="text-black font-bold">5.</span>
                                 <span>Add the area of the two triangular faces to the total area of the rectangular faces to find the <strong>Total SA</strong>.</span>
                             </li>
                         </ul>
@@ -238,7 +237,7 @@ function SurfaceAreaPrisms({ markDone, navBtn }: CommonProps) {
                         className="bg-slate-50 rounded-none relative overflow-hidden border border-slate-200 shadow-inner flex-1"
                     >
                         {/* Sliders Overlay */}
-                        <div className="absolute top-4 right-4 z-40 bg-white/90 backdrop-blur-sm border border-slate-200 rounded-none p-4 shadow-sm w-96">
+                        <div className="absolute top-4 right-4 z-40 bg-white/90 backdrop-blur-sm border border-slate-200 rounded-none p-4 shadow-sm w-72">
                             <div className="space-y-4">
                                 {[
                                     { name: 'Base', val: b, setter: setB, color: '#f59e0b', min: 4, max: 10, accent: 'accent-amber-500', labelColor: 'text-amber-500' },
@@ -284,11 +283,6 @@ function SurfaceAreaPrisms({ markDone, navBtn }: CommonProps) {
 
                 <div className="w-full lg:w-80 flex-shrink-0 space-y-6">
                     <div className="bg-[#0061a8] rounded-none p-6 shadow-sm text-white relative overflow-hidden">
-                        <div className="absolute top-0 right-0 p-4 opacity-10">
-                            <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                <path d="M12 2L2 22h20L12 2z" />
-                            </svg>
-                        </div>
                         <p className="text-[10px] font-bold uppercase tracking-[0.2em] opacity-70 mb-2">Formula</p>
                         <p className="text-lg font-bold leading-tight">SA = 2(½bh) + 2(sl) + bl</p>
                     </div>
