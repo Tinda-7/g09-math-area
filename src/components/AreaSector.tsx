@@ -3,8 +3,6 @@ import { CommonProps } from '../types';
 import CompassSVG from './visualizations/CompassSVG';
 import RulerSVG from './visualizations/RulerSVG';
 import ProtractorSVG from './visualizations/ProtractorSVG';
-import PdfExportModal, { PdfExportMode, PdfExportDetails } from './PdfExportModal';
-import { handlePdfExport } from '../utils/pdfExport';
 
 const PIX_PER_CM = 30;
 const RULER_W = 520;
@@ -205,21 +203,6 @@ function CalcPanel({
 export default function AreaSector({ markDone, navBtn }: CommonProps) {
     const wsRef = useRef<HTMLDivElement>(null);
 
-    const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
-    const [pdfError, setPdfError] = useState('');
-
-    const onExport = (mode: PdfExportMode, details: PdfExportDetails) => {
-        if (!wsRef.current) return;
-        setPdfError('');
-        handlePdfExport(
-            mode,
-            details,
-            wsRef.current,
-            'Area of a Sector',
-            () => setIsPdfModalOpen(false),
-            (msg) => setPdfError(msg)
-        );
-    };
 
     const [rulerPos,  setRulerPos]  = useState({x:60, y:530});
     const [rulerAngle, setRulerAngle] = useState(0);
@@ -566,8 +549,8 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
     const stepActive = phase==='measure'? (showConfirm?2:1) : phase==='draw'?2 : phase==='measure_angle'?3 : 4;
 
     return (
-        <div style={{display:'flex',flexDirection:'column',gap:16,fontFamily:'Arial,sans-serif',maxWidth:'100%'}}>
-            <div style={{display:'flex',gap:12,height:660}}>
+        <div className="relative select-none">
+            <div className="flex flex-col lg:flex-row gap-0 items-stretch">
                 {/* LEFT: Steps */}
                 <div className="w-full lg:w-72 flex-shrink-0 space-y-4">
                     <div className="bg-white rounded-none p-6 h-full flex flex-col">
@@ -593,24 +576,28 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
                 </div>
 
                 {/* CENTER: Workspace */}
-                <div ref={wsRef}
-                    onMouseDown={onDown} onMouseMove={onMove} onMouseUp={onUp} onMouseLeave={onUp}
-                    onDoubleClick={(e) => {
-                        if(isAutoAnimating) return;
-                        const pos = toWS(e);
-                        const label = String.fromCharCode(65 + markedPoints.length);
-                        setMarkedPoints(prev => [...prev, {x: pos.x, y: pos.y, label}]);
-                    }}
-                    style={{flex:1,borderRadius:0,border:'2px solid #cbd5e1',position:'relative',overflow:'hidden',cursor:'default',
-                        backgroundColor:'#f8fffc',
-                        backgroundImage:[
-                            'linear-gradient(rgba(59,130,246,0.25) 1px, transparent 1px)',
-                            'linear-gradient(90deg, rgba(59,130,246,0.25) 1px, transparent 1px)',
-                            'linear-gradient(rgba(59,130,246,0.08) 1px, transparent 1px)',
-                            'linear-gradient(90deg, rgba(59,130,246,0.08) 1px, transparent 1px)'
-                        ].join(','),
-                        backgroundSize:'100px 100px, 100px 100px, 20px 20px, 20px 20px',
-                        backgroundPosition:'-1px -1px, -1px -1px, -1px -1px, -1px -1px',userSelect:'none'}}>
+                <div className="flex-1 w-full flex flex-col min-h-[600px]">
+                    <div ref={wsRef}
+                        onMouseDown={onDown} onMouseMove={onMove} onMouseUp={onUp} onMouseLeave={onUp}
+                        onDoubleClick={(e) => {
+                            if(isAutoAnimating) return;
+                            const pos = toWS(e);
+                            const label = String.fromCharCode(65 + markedPoints.length);
+                            setMarkedPoints(prev => [...prev, {x: pos.x, y: pos.y, label}]);
+                        }}
+                        className="rounded-none relative overflow-hidden border border-slate-200 shadow-inner flex-1"
+                        style={{
+                            cursor:'default',
+                            backgroundColor:'#f8fffc',
+                            backgroundImage:[
+                                'linear-gradient(rgba(59,130,246,0.25) 1px, transparent 1px)',
+                                'linear-gradient(90deg, rgba(59,130,246,0.25) 1px, transparent 1px)',
+                                'linear-gradient(rgba(59,130,246,0.08) 1px, transparent 1px)',
+                                'linear-gradient(90deg, rgba(59,130,246,0.08) 1px, transparent 1px)'
+                            ].join(','),
+                            backgroundSize:'100px 100px, 100px 100px, 20px 20px, 20px 20px',
+                            backgroundPosition:'-1px -1px, -1px -1px, -1px -1px, -1px -1px'
+                        }}>
 
                     {/* Ink layer + marked points */}
                     <svg style={{position:'absolute',inset:0,width:'100%',height:'100%',pointerEvents:'none',zIndex:5}}>
@@ -889,6 +876,7 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
                         </div>
                     )}
 
+                    </div>
                 </div>
 
                 {/* RIGHT: CalcPanel */}
@@ -901,22 +889,7 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
                 />
             </div>
 
-            <div style={{display:'flex',justifyContent:'center',marginTop:8, gap: 16}}>
-                {navBtn}
-                <button onClick={handleReset} className="px-6 py-2 bg-slate-500 text-white font-bold rounded-none hover:bg-slate-600 transition-colors shadow-sm">
-                    Reset
-                </button>
-                <button onClick={() => setIsPdfModalOpen(true)} className="px-6 py-2 bg-indigo-600 text-white font-bold rounded-none hover:bg-indigo-700 transition-colors shadow-sm">
-                    Export to PDF
-                </button>
-            </div>
-
-            <PdfExportModal 
-                isOpen={isPdfModalOpen} 
-                onClose={() => setIsPdfModalOpen(false)} 
-                onExport={onExport} 
-                error={pdfError} 
-            />
+            <div>{navBtn}</div>
         </div>
     );
 }

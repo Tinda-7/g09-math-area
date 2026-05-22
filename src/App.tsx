@@ -233,7 +233,7 @@ function App() {
             }}>
                 <main style={{
                     flex: 1,
-                    padding: '2rem 1.5rem',
+                    padding: '0',
                     width: '100%',
                     margin: '0 auto',
                     minHeight: 'calc(100vh - 80px)'

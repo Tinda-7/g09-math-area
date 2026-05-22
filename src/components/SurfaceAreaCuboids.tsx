@@ -176,7 +176,7 @@ function SurfaceAreaCuboids({ markDone, navBtn }: CommonProps) {
     return (
         <div className="relative select-none">
 
-            <div className="flex flex-col lg:flex-row gap-8 items-stretch">
+            <div className="flex flex-col lg:flex-row gap-0 items-stretch">
                 <div className="w-full lg:w-72 flex-shrink-0 space-y-4">
                     <div className="bg-white rounded-none p-6">
                         <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
@@ -202,7 +202,18 @@ function SurfaceAreaCuboids({ markDone, navBtn }: CommonProps) {
                 <div className="flex-1 w-full flex flex-col min-h-[600px]">
                     <div
                         ref={workspaceRef}
-                        className="bg-slate-50 rounded-none relative overflow-hidden border border-slate-200 shadow-inner flex-1"
+                        className="rounded-none relative overflow-hidden border border-slate-200 shadow-inner flex-1"
+                        style={{
+                            backgroundColor:'#f8fffc',
+                            backgroundImage:[
+                                'linear-gradient(rgba(59,130,246,0.25) 1px, transparent 1px)',
+                                'linear-gradient(90deg, rgba(59,130,246,0.25) 1px, transparent 1px)',
+                                'linear-gradient(rgba(59,130,246,0.08) 1px, transparent 1px)',
+                                'linear-gradient(90deg, rgba(59,130,246,0.08) 1px, transparent 1px)'
+                            ].join(','),
+                            backgroundSize:'100px 100px, 100px 100px, 20px 20px, 20px 20px',
+                            backgroundPosition:'-1px -1px, -1px -1px, -1px -1px, -1px -1px'
+                        }}
                     >
                         {/* Sliders Overlay */}
                         <div className="absolute top-4 right-4 z-40 bg-white/90 backdrop-blur-sm border border-slate-200 rounded-none p-4 shadow-sm w-96">
@@ -331,7 +342,7 @@ function SurfaceAreaCuboids({ markDone, navBtn }: CommonProps) {
                     </div>
                 </div>
             </div>
-            <div className="mt-12">{navBtn}</div>
+            <div>{navBtn}</div>
         </div>
     );
 }
