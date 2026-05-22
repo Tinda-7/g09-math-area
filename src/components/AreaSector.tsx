@@ -3,6 +3,8 @@ import { CommonProps } from '../types';
 import CompassSVG from './visualizations/CompassSVG';
 import RulerSVG from './visualizations/RulerSVG';
 import ProtractorSVG from './visualizations/ProtractorSVG';
+import PdfExportModal, { PdfExportMode, PdfExportDetails } from './PdfExportModal';
+import { handlePdfExport } from '../utils/pdfExport';
 
 const PIX_PER_CM = 30;
 const RULER_W = 520;
@@ -203,6 +205,22 @@ function CalcPanel({
 export default function AreaSector({ markDone, navBtn }: CommonProps) {
     const wsRef = useRef<HTMLDivElement>(null);
 
+    const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
+    const [pdfError, setPdfError] = useState('');
+
+    const onExport = (mode: PdfExportMode, details: PdfExportDetails) => {
+        if (!wsRef.current) return;
+        setPdfError('');
+        handlePdfExport(
+            mode,
+            details,
+            wsRef.current,
+            'Area of a Sector',
+            () => setIsPdfModalOpen(false),
+            (msg) => setPdfError(msg)
+        );
+    };
+
     const [rulerPos,  setRulerPos]  = useState({x:60, y:530});
     const [rulerAngle, setRulerAngle] = useState(0);
     const [pinPos,    setPinPos]    = useState({x:200,y:350});
@@ -215,6 +233,27 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
     const [paths,       setPaths]       = useState<string[]>([]);
     const [curPath,     setCurPath]     = useState('');
     const [sweepTotal,  setSweepTotal]  = useState(0);
+    const [markedPoints, setMarkedPoints] = useState<{x:number;y:number;label:string}[]>([]);
+
+    const handleReset = () => {
+        setRulerPos({x:60, y:530});
+        setRulerAngle(0);
+        setPinPos({x:200,y:350});
+        setPencilPos({x:380,y:350});
+        setRadiusCm(0);
+        setActualAngle(0);
+        setPhase('measure');
+        setPaths([]);
+        setCurPath('');
+        setSweepTotal(0);
+        setMarkedPoints([]);
+        setProtractorPos({x:300, y:150});
+        setProtractorAngle(0);
+        startAngRef.current = null;
+        drawDirectionRef.current = 1;
+        drawingRef.current = false;
+        lastAngRef.current = null;
+    };
 
     // Protractor states
     const [protractorPos, setProtractorPos] = useState({ x: 300, y: 150 });
@@ -311,12 +350,16 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
         const dx = pp.x - originX;
         const dy = pp.y - originY;
         
-        const invX = originX + dx * Math.cos(-angleRad) - dy * Math.sin(-angleRad);
-        const invY = originY + dx * Math.sin(-angleRad) + dy * Math.cos(-angleRad);
+        // Inverse rotation: un-rotate pp into ruler-local space
+        const localX = dx * Math.cos(-angleRad) - dy * Math.sin(-angleRad);
+        const localY = dx * Math.sin(-angleRad) + dy * Math.cos(-angleRad);
         
-        return Math.abs(invY - originY) <= yTol && invX >= originX + minX && invX <= originX + RULER_W;
+        return Math.abs(localY) <= yTol && localX >= minX && localX <= RULER_W;
     };
     const pencilOnRuler = (pp:{x:number,y:number}) => checkPointOnRuler(pp, RULER_H/2 + 20, 10);
+
+    /* snap pin to ruler's 0cm mark (left edge center, transform-origin '0 50%') */
+    const get0cmWorldPos = () => ({ x: rulerPos.x, y: rulerPos.y + RULER_H/2 });
 
     const onDown = useCallback((e: RME<HTMLDivElement>) => {
         if(isAutoAnimating) return;
@@ -369,7 +412,10 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
         }
 
         if(who==='pin') {
-            const np = {x:pos.x-ox, y:pos.y-oy};
+            let np = {x:pos.x-ox, y:pos.y-oy};
+            // Snap pin to ruler's 0cm mark when dragged within 20px
+            const zeroMark = get0cmWorldPos();
+            if(dist(np, zeroMark) < 20) np = { x: zeroMark.x, y: zeroMark.y };
             const ang = Math.atan2(pencilPos.y-pinPos.y, pencilPos.x-pinPos.x);
             const r = dist(pinPos,pencilPos);
             setPinPos(np);
@@ -521,20 +567,17 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
 
     return (
         <div style={{display:'flex',flexDirection:'column',gap:16,fontFamily:'Arial,sans-serif',maxWidth:'100%'}}>
-            <h2 style={{margin:0,fontSize:22,fontWeight:700,color:'#1e293b'}}>Draw, Measure &amp; Calculate: Area of a Sector</h2>
-
             <div style={{display:'flex',gap:12,height:660}}>
                 {/* LEFT: Steps */}
                 <div className="w-full lg:w-72 flex-shrink-0 space-y-4">
-                    <div className="bg-white border border-slate-200 rounded-none p-6 shadow-sm h-full flex flex-col">
+                    <div className="bg-white rounded-none p-6 h-full flex flex-col">
                         <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
-                            <span className="bg-[#0061a8]/10 text-[#0061a8] w-7 h-7 rounded-none flex items-center justify-center text-sm font-bold">C</span>
                             Procedure
                         </h3>
                         <ul className="space-y-4 text-sm text-slate-600 leading-relaxed flex-1">
                             {stepsInfo.map((s,i)=>(
                                 <li key={s.id} className="flex gap-3 transition-opacity duration-300" style={{ opacity: stepActive<s.id?.5:1 }}>
-                                    <span className="text-[#0061a8] font-bold">{i+1}.</span>
+                                    <span className="text-black font-bold">{i+1}.</span>
                                     <span style={{ color: stepActive===s.id?'#0061a8':'#475569', fontWeight: stepActive===s.id?600:400 }}>{s.label}</span>
                                 </li>
                             ))}
@@ -552,6 +595,12 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
                 {/* CENTER: Workspace */}
                 <div ref={wsRef}
                     onMouseDown={onDown} onMouseMove={onMove} onMouseUp={onUp} onMouseLeave={onUp}
+                    onDoubleClick={(e) => {
+                        if(isAutoAnimating) return;
+                        const pos = toWS(e);
+                        const label = String.fromCharCode(65 + markedPoints.length);
+                        setMarkedPoints(prev => [...prev, {x: pos.x, y: pos.y, label}]);
+                    }}
                     style={{flex:1,borderRadius:0,border:'2px solid #cbd5e1',position:'relative',overflow:'hidden',cursor:'default',
                         backgroundColor:'#f8fffc',
                         backgroundImage:[
@@ -563,8 +612,14 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
                         backgroundSize:'100px 100px, 100px 100px, 20px 20px, 20px 20px',
                         backgroundPosition:'-1px -1px, -1px -1px, -1px -1px, -1px -1px',userSelect:'none'}}>
 
-                    {/* Ink layer */}
+                    {/* Ink layer + marked points */}
                     <svg style={{position:'absolute',inset:0,width:'100%',height:'100%',pointerEvents:'none',zIndex:5}}>
+                        {markedPoints.map((pt,i) => (
+                            <g key={i}>
+                                <circle cx={pt.x} cy={pt.y} r={5} fill="#ef4444" stroke="#fff" strokeWidth={1.5}/>
+                                <text x={pt.x+8} y={pt.y-6} fontSize={12} fontWeight={700} fill="#ef4444">{pt.label}</text>
+                            </g>
+                        ))}
                         {/* Completed sector fill and radii */}
                         {(phase === 'measure_angle' || phase === 'done') && startAngRef.current !== null && (() => {
                             const r = radiusCm * PIX_PER_CM;
@@ -846,7 +901,22 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
                 />
             </div>
 
-            <div style={{display:'flex',justifyContent:'center',marginTop:8}}>{navBtn}</div>
+            <div style={{display:'flex',justifyContent:'center',marginTop:8, gap: 16}}>
+                {navBtn}
+                <button onClick={handleReset} className="px-6 py-2 bg-slate-500 text-white font-bold rounded-none hover:bg-slate-600 transition-colors shadow-sm">
+                    Reset
+                </button>
+                <button onClick={() => setIsPdfModalOpen(true)} className="px-6 py-2 bg-indigo-600 text-white font-bold rounded-none hover:bg-indigo-700 transition-colors shadow-sm">
+                    Export to PDF
+                </button>
+            </div>
+
+            <PdfExportModal 
+                isOpen={isPdfModalOpen} 
+                onClose={() => setIsPdfModalOpen(false)} 
+                onExport={onExport} 
+                error={pdfError} 
+            />
         </div>
     );
 }

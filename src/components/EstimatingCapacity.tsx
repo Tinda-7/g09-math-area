@@ -258,28 +258,27 @@ function EstimatingCapacity({ markDone, navBtn }: CommonProps) {
                 <div className="w-full lg:w-72 flex-shrink-0 space-y-4">
                     <div className="bg-white border border-slate-200 rounded-none p-5 shadow-sm">
                         <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
-                            <span className="bg-[#0061a8]/10 text-[#0061a8] font-bold w-7 h-7 rounded-none flex items-center justify-center text-sm">2</span>
                             Procedure
                         </h3>
                         <ul className="space-y-4 text-sm text-slate-600 leading-relaxed">
                             <li className="flex gap-3">
-                                <span className="text-[#0061a8] font-bold">1.</span>
+                                <span className="text-black font-bold">1.</span>
                                 <span>Choose a <strong>Challenge</strong> from the list or use <strong>Free Mode</strong> to set custom dimensions.</span>
                             </li>
                             <li className="flex gap-3">
-                                <span className="text-[#0061a8] font-bold">2.</span>
+                                <span className="text-black font-bold">2.</span>
                                 <span>Drag the <strong>cylinder</strong> and the <strong>ruler</strong> to measure dimensions.</span>
                             </li>
                             <li className="flex gap-3">
-                                <span className="text-[#0061a8] font-bold">3.</span>
+                                <span className="text-black font-bold">3.</span>
                                 <span>Note the <strong>radius (r)</strong> of the base and the <strong>height (h)</strong> of the cylinder.</span>
                             </li>
                             <li className="flex gap-3">
-                                <span className="text-[#0061a8] font-bold">4.</span>
+                                <span className="text-black font-bold">4.</span>
                                 <span>Use the formula <strong>π × r² × h</strong> to calculate the volume (cm³).</span>
                             </li>
                             <li className="flex gap-3">
-                                <span className="text-[#0061a8] font-bold">5.</span>
+                                <span className="text-black font-bold">5.</span>
                                 <span>Enter your values in the <strong>Calculations</strong> panel and verify.</span>
                             </li>
                         </ul>

@@ -2,6 +2,8 @@ import { useState, useRef, useCallback, useEffect, MouseEvent as RME } from 'rea
 import { CommonProps } from '../types';
 import CompassSVG from './visualizations/CompassSVG';
 import RulerSVG from './visualizations/RulerSVG';
+import PdfExportModal, { PdfExportMode, PdfExportDetails } from './PdfExportModal';
+import { handlePdfExport } from '../utils/pdfExport';
 
 const PIX_PER_CM = 30;
 const RULER_W = 520;
@@ -102,6 +104,22 @@ type Phase='measure'|'draw'|'done';
 export default function AreaCircle({ markDone, navBtn }: CommonProps) {
     const wsRef = useRef<HTMLDivElement>(null);
 
+    const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
+    const [pdfError, setPdfError] = useState('');
+
+    const onExport = (mode: PdfExportMode, details: PdfExportDetails) => {
+        if (!wsRef.current) return;
+        setPdfError('');
+        handlePdfExport(
+            mode,
+            details,
+            wsRef.current,
+            'Area of a Circle',
+            () => setIsPdfModalOpen(false),
+            (msg) => setPdfError(msg)
+        );
+    };
+
     const [rulerPos,  setRulerPos]  = useState({x:60, y:530});
     const [rulerAngle, setRulerAngle] = useState(0);
     const [pinPos,    setPinPos]    = useState({x:200,y:350});
@@ -113,6 +131,22 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
     const [paths,       setPaths]       = useState<string[]>([]);
     const [curPath,     setCurPath]     = useState('');
     const [sweepTotal,  setSweepTotal]  = useState(0);
+    const [markedPoints, setMarkedPoints] = useState<{x:number;y:number;label:string}[]>([]);
+    const lastClickRef = useRef<{t:number;x:number;y:number}|null>(null);
+
+    const handleReset = () => {
+        setRulerPos({x:60, y:530});
+        setRulerAngle(0);
+        setPinPos({x:200,y:350});
+        setPencilPos({x:380,y:350});
+        setRadiusCm(0);
+        setPhase('measure');
+        setPaths([]);
+        setCurPath('');
+        setSweepTotal(0);
+        setMarkedPoints([]);
+        lastClickRef.current = null;
+    };
 
     const dragRef = useRef<{who:'ruler'|'pin'|'pencil'|null, ox:number, oy:number}>({who:null,ox:0,oy:0});
     const rotateDrag = useRef({ active: false, angleOffset: 0 });
@@ -172,13 +206,25 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
         const dx = pp.x - originX;
         const dy = pp.y - originY;
         
-        // Inverse rotation formula to check local bounds
-        const invX = originX + dx * Math.cos(-angleRad) - dy * Math.sin(-angleRad);
-        const invY = originY + dx * Math.sin(-angleRad) + dy * Math.cos(-angleRad);
+        // Inverse rotation: un-rotate pp into ruler-local space
+        const localX = dx * Math.cos(-angleRad) - dy * Math.sin(-angleRad);
+        const localY = dx * Math.sin(-angleRad) + dy * Math.cos(-angleRad);
         
-        return Math.abs(invY - originY) <= yTol && invX >= originX + minX && invX <= originX + RULER_W;
+        return Math.abs(localY) <= yTol && localX >= minX && localX <= RULER_W;
     };
     const pencilOnRuler = (pp:{x:number,y:number}) => checkPointOnRuler(pp, RULER_H/2 + 20, 10);
+
+    /* snap pin world-pos to ruler's 0cm mark in world space */
+    const get0cmWorldPos = () => {
+        const angleRad = (rulerAngle * Math.PI) / 180;
+        return {
+            x: rulerPos.x,
+            y: rulerPos.y + RULER_H/2
+        };
+        // 0cm is at the ruler origin (left edge center) rotated into world space
+        // since transform-origin is '0 50%', left edge stays at rulerPos.x, rulerPos.y+RULER_H/2
+        void angleRad; // already accounted for by the DOM rotate
+    };
 
     /* pointer-events on the workspace div */
     const onDown = useCallback((e: RME<HTMLDivElement>) => {
@@ -215,7 +261,13 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
         if(who==='ruler') { setRulerPos({x:pos.x-ox, y:pos.y-oy}); return; }
 
         if(who==='pin') {
-            const np = {x:pos.x-ox, y:pos.y-oy};
+            let np = {x:pos.x-ox, y:pos.y-oy};
+            // Snap pin to the ruler's 0cm mark when dragged close (within 20px)
+            const zeroMark = get0cmWorldPos();
+            const dToZero = dist(np, zeroMark);
+            if(dToZero < 20) {
+                np = { x: zeroMark.x, y: zeroMark.y };
+            }
             const ang = Math.atan2(pencilPos.y-pinPos.y, pencilPos.x-pinPos.x);
             const r = dist(pinPos,pencilPos);
             setPinPos(np);
@@ -308,35 +360,34 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
     };
 
     const spreadPxDisplay = radiusCm>0 ? radiusCm*PIX_PER_CM : spreadPx;
-    const pinToRuler = checkPointOnRuler(pinPos, 20, 0);
+    const pinToRuler = checkPointOnRuler(pinPos, RULER_H/2 + 20, 0);
     const showConfirm = phase==='measure' && snapR(spreadPx)>=0.5 && pencilOnRuler(pencilPos) && pinToRuler;
 
     /* steps */
     const stepsInfo = [
-        {id:1, label:'Drag ruler & compass to your working area'},
-        {id:2, label:'Place compass pin on 0 cm mark of ruler, drag pencil tip to measure radius'},
-        {id:3, label:'Click "Confirm Radius" then drag pencil to draw the circle'},
+        {id:1, label:'Place compass pin on 0cm mark of ruler and drag the pencil tip to measure your desired radius.'},
+        {id:2, label:'Mark the centre of the circle.'},
+        {id:3, label:'Place the compass pin on the mark and drag the pencil to draw the circle.'},
+        {id:4, label:'Record your radius.'},
+        {id:5, label:'Calculate the area using the formula A = π × r².'},
     ];
-    const stepActive = phase==='measure'? (showConfirm?2:1) : phase==='draw'?3:3;
+    const stepActive = phase==='measure'? (showConfirm?2:1) : phase==='draw'?3:5;
 
     useEffect(()=>{ if(phase==='done') markDone('circle-area'); },[phase,markDone]);
 
     return (
         <div style={{display:'flex',flexDirection:'column',gap:16,fontFamily:'Arial,sans-serif',maxWidth:'100%'}}>
-            <h2 style={{margin:0,fontSize:22,fontWeight:700,color:'#1e293b'}}>Draw &amp; Calculate: Area of a Circle</h2>
-
             <div style={{display:'flex',gap:12,height:660}}>
                 {/* LEFT: Steps */}
                 <div className="w-full lg:w-72 flex-shrink-0 space-y-4">
-                    <div className="bg-white border border-slate-200 rounded-none p-6 shadow-sm h-full flex flex-col">
+                    <div className="bg-white rounded-none p-6 h-full flex flex-col">
                         <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
-                            <span className="bg-[#0061a8]/10 text-[#0061a8] w-7 h-7 rounded-none flex items-center justify-center text-sm font-bold">C</span>
                             Procedure
                         </h3>
                         <ul className="space-y-4 text-sm text-slate-600 leading-relaxed flex-1">
                             {stepsInfo.map((s,i)=>(
                                 <li key={s.id} className="flex gap-3 transition-opacity duration-300" style={{ opacity: stepActive<s.id?.5:1 }}>
-                                    <span className="text-[#0061a8] font-bold">{i+1}.</span>
+                                    <span className="text-black font-bold">{i+1}.</span>
                                     <span style={{ color: stepActive===s.id?'#0061a8':'#475569', fontWeight: stepActive===s.id?600:400 }}>{s.label}</span>
                                 </li>
                             ))}
@@ -354,6 +405,12 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
                 {/* CENTER: Workspace */}
                 <div ref={wsRef}
                     onMouseDown={onDown} onMouseMove={onMove} onMouseUp={onUp} onMouseLeave={onUp}
+                    onDoubleClick={(e) => {
+                        if(isAutoAnimating) return;
+                        const pos = toWS(e);
+                        const label = String.fromCharCode(65 + markedPoints.length); // A, B, C...
+                        setMarkedPoints(prev => [...prev, {x: pos.x, y: pos.y, label}]);
+                    }}
                     style={{flex:1,background:'#f0f4f8',borderRadius:0,border:'2px solid #cbd5e1',position:'relative',overflow:'hidden',cursor:'default',
                         backgroundColor:'#f8fffc',
                         backgroundImage:[
@@ -365,10 +422,16 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
                         backgroundSize:'100px 100px, 100px 100px, 20px 20px, 20px 20px',
                         backgroundPosition:'-1px -1px, -1px -1px, -1px -1px, -1px -1px',userSelect:'none'}}>
 
-                    {/* Ink layer */}
+                    {/* Ink layer + marked points */}
                     <svg style={{position:'absolute',inset:0,width:'100%',height:'100%',pointerEvents:'none',zIndex:5}}>
                         {paths.map((p,i)=><path key={i} d={p} fill="none" stroke="#1d4ed8" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"/>)}
                         {curPath&&<path d={curPath} fill="none" stroke="#1d4ed8" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"/>}
+                        {markedPoints.map((pt,i) => (
+                            <g key={i}>
+                                <circle cx={pt.x} cy={pt.y} r={5} fill="#ef4444" stroke="#fff" strokeWidth={1.5}/>
+                                <text x={pt.x+8} y={pt.y-6} fontSize={12} fontWeight={700} fill="#ef4444">{pt.label}</text>
+                            </g>
+                        ))}
                     </svg>
 
                     {/* Ruler */}
@@ -596,7 +659,22 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
                 <CalcPanel radius={radiusDisplay} area={area}/>
             </div>
 
-            <div style={{display:'flex',justifyContent:'center',marginTop:8}}>{navBtn}</div>
+            <div style={{display:'flex',justifyContent:'center',marginTop:8, gap: 16}}>
+                {navBtn}
+                <button onClick={handleReset} className="px-6 py-2 bg-slate-500 text-white font-bold rounded-none hover:bg-slate-600 transition-colors shadow-sm">
+                    Reset
+                </button>
+                <button onClick={() => setIsPdfModalOpen(true)} className="px-6 py-2 bg-indigo-600 text-white font-bold rounded-none hover:bg-indigo-700 transition-colors shadow-sm">
+                    Export to PDF
+                </button>
+            </div>
+
+            <PdfExportModal 
+                isOpen={isPdfModalOpen} 
+                onClose={() => setIsPdfModalOpen(false)} 
+                onExport={onExport} 
+                error={pdfError} 
+            />
         </div>
     );
 }
