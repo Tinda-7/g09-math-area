@@ -153,10 +153,10 @@ function SurfaceAreaCuboids({ markDone, navBtn }: CommonProps) {
 
         // Check substitution
         const normalizedSub = substitution.replace(/\s+/g, '').replace(/x/g, '*').replace(/X/g, '*');
-        const isSubCorrect = normalizedSub.includes('2*(') && 
-                             normalizedSub.includes(`${measuredL}*${measuredW}`) &&
-                             normalizedSub.includes(`${measuredW}*${measuredH}`) &&
-                             normalizedSub.includes(`${measuredH}*${measuredL}`);
+        const isSubCorrect = normalizedSub.includes('2*(') &&
+            normalizedSub.includes(`${measuredL}*${measuredW}`) &&
+            normalizedSub.includes(`${measuredW}*${measuredH}`) &&
+            normalizedSub.includes(`${measuredH}*${measuredL}`);
 
         const expectedSA = 2 * (measuredL * measuredW + measuredW * measuredH + measuredH * measuredL);
         const isSACorrect = Math.abs(Number(userSA) - expectedSA) < 0.1;
@@ -172,6 +172,7 @@ function SurfaceAreaCuboids({ markDone, navBtn }: CommonProps) {
             setFeedback('sa_wrong');
         }
     };
+    //updates
 
     return (
         <div className="relative select-none">
@@ -204,15 +205,15 @@ function SurfaceAreaCuboids({ markDone, navBtn }: CommonProps) {
                         ref={workspaceRef}
                         className="rounded-none relative overflow-hidden border border-slate-200 shadow-inner flex-1"
                         style={{
-                            backgroundColor:'#f8fffc',
-                            backgroundImage:[
+                            backgroundColor: '#f8fffc',
+                            backgroundImage: [
                                 'linear-gradient(rgba(59,130,246,0.25) 1px, transparent 1px)',
                                 'linear-gradient(90deg, rgba(59,130,246,0.25) 1px, transparent 1px)',
                                 'linear-gradient(rgba(59,130,246,0.08) 1px, transparent 1px)',
                                 'linear-gradient(90deg, rgba(59,130,246,0.08) 1px, transparent 1px)'
                             ].join(','),
-                            backgroundSize:'100px 100px, 100px 100px, 20px 20px, 20px 20px',
-                            backgroundPosition:'-1px -1px, -1px -1px, -1px -1px, -1px -1px'
+                            backgroundSize: '100px 100px, 100px 100px, 20px 20px, 20px 20px',
+                            backgroundPosition: '-1px -1px, -1px -1px, -1px -1px, -1px -1px'
                         }}
                     >
                         {/* Sliders Overlay */}
