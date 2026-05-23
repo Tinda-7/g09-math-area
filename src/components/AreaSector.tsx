@@ -203,10 +203,10 @@ function CalcPanel({
 export default function AreaSector({ markDone, navBtn }: CommonProps) {
     const wsRef = useRef<HTMLDivElement>(null);
 
-
     const [rulerPos,  setRulerPos]  = useState({x:60, y:710});
     const [rulerAngle, setRulerAngle] = useState(0);
     const [pinPos,    setPinPos]    = useState({x:200,y:350});
+    const [sectorCenter, setSectorCenter] = useState<{x:number,y:number}|null>(null);
     const [pencilPos, setPencilPos] = useState({x:380,y:350});
     const [radiusCm,  setRadiusCm]  = useState(0);
     const [actualAngle, setActualAngle] = useState(0);
@@ -222,6 +222,7 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
         setRulerPos({x:60, y:710});
         setRulerAngle(0);
         setPinPos({x:200,y:350});
+        setSectorCenter(null);
         setPencilPos({x:380,y:350});
         setRadiusCm(0);
         setActualAngle(0);
@@ -402,10 +403,11 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
             let ny = pos.y-oy;
             nx = clamp(nx, 170, wsRect.width - 170);
             ny = clamp(ny, 173, wsRect.height - 12);
-            // Snap to sector vertex (pinPos) if very close
-            if (dist({x: nx, y: ny}, pinPos) < 15) {
-                nx = pinPos.x;
-                ny = pinPos.y;
+            // Snap to sector vertex (sectorCenter || pinPos) if very close
+            const centerPoint = sectorCenter || pinPos;
+            if (dist({x: nx, y: ny}, centerPoint) < 15) {
+                nx = centerPoint.x;
+                ny = centerPoint.y;
             }
             setProtractorPos({x:nx, y:ny});
             return;
@@ -453,6 +455,7 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
                             setCurPath(p=>p+` L ${cp.x.toFixed(1)} ${cp.y.toFixed(1)}`);
                             
                             setActualAngle(360);
+                            setSectorCenter({...pinPos});
                             setPhase('measure_angle');
                             drawingRef.current = false;
                             if(curPath) { setPaths(p=>[...p,curPath]); setCurPath(''); }
@@ -485,7 +488,7 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
             }
             return;
         }
-    }, [phase, pinPos, pencilPos, rulerPos, radiusCm, isAutoAnimating, sweepTotal, curPath]);
+    }, [phase, pinPos, pencilPos, rulerPos, radiusCm, isAutoAnimating, sweepTotal, curPath, sectorCenter]);
 
     const onUp = useCallback(() => {
         const {who} = dragRef.current;
@@ -496,6 +499,7 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
             // Check if they drew a valid arc
             if (sweepTotal >= 10) {
                 setActualAngle(Math.round(sweepTotal));
+                setSectorCenter({...pinPos});
                 setPhase('measure_angle');
             } else {
                 // reset if too small
@@ -505,7 +509,7 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
             }
         }
         dragRef.current={who:null,ox:0,oy:0};
-    }, [phase, curPath, sweepTotal]);
+    }, [phase, curPath, sweepTotal, pinPos]);
 
     const startAutoDraw = () => {
         if(phase!=='draw' || isAutoAnimating) return;
@@ -552,6 +556,7 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
                 setCurPath('');
                 setSweepTotal(targetA);
                 setActualAngle(targetA);
+                setSectorCenter({...pinPos});
                 setPhase('measure_angle');
                 setIsAutoAnimating(false);
             }
@@ -647,18 +652,18 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
                             </g>
                         ))}
                         {/* Completed sector fill and radii */}
-                        {(phase === 'measure_angle' || phase === 'done') && startAngRef.current !== null && (() => {
+                        {(phase === 'measure_angle' || phase === 'done') && startAngRef.current !== null && sectorCenter && (() => {
                             const r = radiusCm * PIX_PER_CM;
                             const endAng = startAngRef.current + drawDirectionRef.current * (actualAngle * Math.PI / 180);
                             const largeArcFlag = actualAngle > 180 ? 1 : 0;
                             const sweepFlag = drawDirectionRef.current > 0 ? 1 : 0;
-                            const ex = pinPos.x + Math.cos(endAng) * r;
-                            const ey = pinPos.y + Math.sin(endAng) * r;
-                            const sx = pinPos.x + Math.cos(startAngRef.current) * r;
-                            const sy = pinPos.y + Math.sin(startAngRef.current) * r;
+                            const ex = sectorCenter.x + Math.cos(endAng) * r;
+                            const ey = sectorCenter.y + Math.sin(endAng) * r;
+                            const sx = sectorCenter.x + Math.cos(startAngRef.current) * r;
+                            const sy = sectorCenter.y + Math.sin(startAngRef.current) * r;
                             return (
                                 <path 
-                                    d={`M ${pinPos.x} ${pinPos.y} L ${sx} ${sy} A ${r} ${r} 0 ${largeArcFlag} ${sweepFlag} ${ex} ${ey} Z`}
+                                    d={`M ${sectorCenter.x} ${sectorCenter.y} L ${sx} ${sy} A ${r} ${r} 0 ${largeArcFlag} ${sweepFlag} ${ex} ${ey} Z`}
                                     fill="rgba(14, 165, 233, 0.18)"
                                     stroke="#0288d1"
                                     strokeWidth="2.5"
@@ -877,7 +882,7 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
                     )}
 
                     {/* Snap hint when protractor is near pin */}
-                    {phase === 'measure_angle' && dist(protractorPos, pinPos) < 40 && dist(protractorPos, pinPos) > 1.5 && (
+                    {phase === 'measure_angle' && sectorCenter && dist(protractorPos, sectorCenter) < 40 && dist(protractorPos, sectorCenter) > 1.5 && (
                         <div style={{position:'absolute',left:protractorPos.x+12,top:protractorPos.y-34,background:'#f0fdf4',border:'1.5px solid #22c55e',borderRadius:0,padding:'2px 8px',fontSize:11,fontWeight:700,color:'#16a34a',zIndex:25,pointerEvents:'none'}}>
                             🧲 Snaps to Center Pin!
                         </div>
