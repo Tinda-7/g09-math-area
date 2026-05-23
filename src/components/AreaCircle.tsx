@@ -12,7 +12,7 @@ const RULER_H = 70;
 function dist(a: {x:number,y:number}, b: {x:number,y:number}) {
     return Math.sqrt((a.x-b.x)**2 + (a.y-b.y)**2);
 }
-function snapR(px:number){ return Math.round(px/PIX_PER_CM*2)/2; } // snap to 0.5 cm
+function snapR(px:number){ return Math.round(px/PIX_PER_CM*10)/10; } // snap to 0.1 cm
 
 /* ── CalcPanel ── */
 function CalcPanel({ radius, area }: { radius:number; area:number }) {

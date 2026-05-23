@@ -12,7 +12,7 @@ const RULER_H = 70;
 function dist(a: {x:number,y:number}, b: {x:number,y:number}) {
     return Math.sqrt((a.x-b.x)**2 + (a.y-b.y)**2);
 }
-function snapR(px:number){ return Math.round(px/PIX_PER_CM*2)/2; } // snap to 0.5 cm
+function snapR(px:number){ return Math.round(px/PIX_PER_CM*10)/10; } // snap to 0.1 cm
 
 type Phase = 'measure' | 'draw' | 'measure_angle' | 'done';
 
@@ -447,16 +447,17 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
                         }
                     }
                 }
+            } else if(phase==='measure') {
+                const np = {x:pos.x-ox, y:pos.y-oy};
+                /* if near ruler, snap Y to ruler surface */
+                if(pencilOnRuler(np)){
+                    np.y = rulerPos.y + RULER_H/2;
+                    /* clamp X so it can't go left of pin on ruler */
+                    np.x = Math.max(pinPos.x, np.x);
+                }
+                setPencilPos(np);
             } else {
                 const np = {x:pos.x-ox, y:pos.y-oy};
-                if(phase==='measure') {
-                    const r = snapR(dist(pinPos,np));
-                    if(r>0 && pencilOnRuler(np)) {
-                        const ang = Math.atan2(np.y-pinPos.y, np.x-pinPos.x);
-                        setPencilPos({x:pinPos.x+Math.cos(ang)*(r*PIX_PER_CM), y:pinPos.y+Math.sin(ang)*(r*PIX_PER_CM)});
-                        return;
-                    }
-                }
                 setPencilPos(np);
             }
             return;
