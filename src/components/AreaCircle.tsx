@@ -199,16 +199,13 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
     };
     const pencilOnRuler = (pp:{x:number,y:number}) => checkPointOnRuler(pp, RULER_H/2 + 20, 10);
 
-    /* snap pin world-pos to ruler's 0cm mark in world space */
+    /* snap pin world-pos to ruler's 0cm mark (offset 15px) in world space */
     const get0cmWorldPos = () => {
         const angleRad = (rulerAngle * Math.PI) / 180;
         return {
-            x: rulerPos.x,
-            y: rulerPos.y + RULER_H/2
+            x: rulerPos.x + 15 * Math.cos(angleRad),
+            y: rulerPos.y + RULER_H/2 + 15 * Math.sin(angleRad)
         };
-        // 0cm is at the ruler origin (left edge center) rotated into world space
-        // since transform-origin is '0 50%', left edge stays at rulerPos.x, rulerPos.y+RULER_H/2
-        void angleRad; // already accounted for by the DOM rotate
     };
 
     /* pointer-events on the workspace div */
@@ -242,11 +239,22 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
         if(!who) return;
         e.preventDefault();
         const pos = toWS(e);
+        const wsRect = wsRef.current!.getBoundingClientRect();
+        const clamp = (val: number, min: number, max: number) => Math.max(min, Math.min(val, max));
 
-        if(who==='ruler') { setRulerPos({x:pos.x-ox, y:pos.y-oy}); return; }
+        if(who==='ruler') { 
+            let nx = pos.x - ox;
+            let ny = pos.y - oy;
+            nx = clamp(nx, 0, wsRect.width - RULER_W);
+            ny = clamp(ny, 0, wsRect.height - RULER_H);
+            setRulerPos({x:nx, y:ny}); 
+            return; 
+        }
 
         if(who==='pin') {
             let np = {x:pos.x-ox, y:pos.y-oy};
+            np.x = clamp(np.x, 20, wsRect.width - 20);
+            np.y = clamp(np.y, 250, wsRect.height - 20);
             // Snap pin to the ruler's 0cm mark when dragged close (within 20px)
             const zeroMark = get0cmWorldPos();
             const dToZero = dist(np, zeroMark);
@@ -278,6 +286,8 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
                 setCurPath(p=>p+` L ${cp.x.toFixed(1)} ${cp.y.toFixed(1)}`);
             } else if(phase==='measure') {
                 const np = {x:pos.x-ox, y:pos.y-oy};
+                np.x = clamp(np.x, 20, wsRect.width - 20);
+                np.y = clamp(np.y, 250, wsRect.height - 20);
                 /* if near ruler, snap Y to ruler surface */
                 if(pencilOnRuler(np)){
                     np.y = rulerPos.y + RULER_H/2;

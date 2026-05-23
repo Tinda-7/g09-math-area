@@ -341,8 +341,14 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
     };
     const pencilOnRuler = (pp:{x:number,y:number}) => checkPointOnRuler(pp, RULER_H/2 + 20, 10);
 
-    /* snap pin to ruler's 0cm mark (left edge center, transform-origin '0 50%') */
-    const get0cmWorldPos = () => ({ x: rulerPos.x, y: rulerPos.y + RULER_H/2 });
+    /* snap pin to ruler's 0cm mark (0cm is at offset 15px, transform-origin '0 50%') */
+    const get0cmWorldPos = () => {
+        const angleRad = (rulerAngle * Math.PI) / 180;
+        return {
+            x: rulerPos.x + 15 * Math.cos(angleRad),
+            y: rulerPos.y + RULER_H/2 + 15 * Math.sin(angleRad)
+        };
+    };
 
     const onDown = useCallback((e: RME<HTMLDivElement>) => {
         if(isAutoAnimating) return;
@@ -379,12 +385,23 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
         if(!who) return;
         e.preventDefault();
         const pos = toWS(e);
+        const wsRect = wsRef.current!.getBoundingClientRect();
+        const clamp = (val: number, min: number, max: number) => Math.max(min, Math.min(val, max));
 
-        if(who==='ruler') { setRulerPos({x:pos.x-ox, y:pos.y-oy}); return; }
+        if(who==='ruler') { 
+            let nx = pos.x - ox;
+            let ny = pos.y - oy;
+            nx = clamp(nx, 0, wsRect.width - RULER_W);
+            ny = clamp(ny, 0, wsRect.height - RULER_H);
+            setRulerPos({x:nx, y:ny}); 
+            return; 
+        }
 
         if(who==='protractor') {
             let nx = pos.x-ox;
             let ny = pos.y-oy;
+            nx = clamp(nx, 170, wsRect.width - 170);
+            ny = clamp(ny, 173, wsRect.height - 12);
             // Snap to sector vertex (pinPos) if very close
             if (dist({x: nx, y: ny}, pinPos) < 15) {
                 nx = pinPos.x;
@@ -396,6 +413,8 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
 
         if(who==='pin') {
             let np = {x:pos.x-ox, y:pos.y-oy};
+            np.x = clamp(np.x, 20, wsRect.width - 20);
+            np.y = clamp(np.y, 250, wsRect.height - 20);
             // Snap pin to ruler's 0cm mark when dragged within 20px
             const zeroMark = get0cmWorldPos();
             if(dist(np, zeroMark) < 20) np = { x: zeroMark.x, y: zeroMark.y };
@@ -449,6 +468,8 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
                 }
             } else if(phase==='measure') {
                 const np = {x:pos.x-ox, y:pos.y-oy};
+                np.x = clamp(np.x, 20, wsRect.width - 20);
+                np.y = clamp(np.y, 250, wsRect.height - 20);
                 /* if near ruler, snap Y to ruler surface */
                 if(pencilOnRuler(np)){
                     np.y = rulerPos.y + RULER_H/2;
@@ -458,6 +479,8 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
                 setPencilPos(np);
             } else {
                 const np = {x:pos.x-ox, y:pos.y-oy};
+                np.x = clamp(np.x, 20, wsRect.width - 20);
+                np.y = clamp(np.y, 250, wsRect.height - 20);
                 setPencilPos(np);
             }
             return;
@@ -537,7 +560,7 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
         requestAnimationFrame(step);
     };
 
-    const pinToRuler = checkPointOnRuler(pinPos, 20, 0);
+    const pinToRuler = checkPointOnRuler(pinPos, RULER_H/2 + 20, 0);
     const showConfirm = phase==='measure' && snapR(spreadPx)>=0.5 && pencilOnRuler(pencilPos) && pinToRuler;
 
     /* steps */
