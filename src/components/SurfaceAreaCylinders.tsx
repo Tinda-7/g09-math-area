@@ -11,9 +11,10 @@ interface DraggableProps {
     children: React.ReactNode;
     getContainer: () => HTMLDivElement | null;
     fullContainment?: boolean;
+    style?: React.CSSProperties;
 }
 
-function Draggable({ pos, onPosChange, zIndex = 40, children, getContainer, fullContainment = true }: DraggableProps) {
+function Draggable({ pos, onPosChange, zIndex = 40, children, getContainer, fullContainment = true, style }: DraggableProps) {
     const [dragging, setDragging] = useState(false);
     const offset = useRef({ x: 0, y: 0 });
     const selfRef = useRef<HTMLDivElement>(null);
@@ -21,11 +22,11 @@ function Draggable({ pos, onPosChange, zIndex = 40, children, getContainer, full
     const onMouseDown = (e: React.MouseEvent) => {
         e.stopPropagation();
         const container = getContainer();
-        if (!container) return;
-        const r = container.getBoundingClientRect();
+        if (!container || !selfRef.current) return;
+        const sr = selfRef.current.getBoundingClientRect();
         offset.current = {
-            x: e.clientX - r.left - pos.x,
-            y: e.clientY - r.top - pos.y,
+            x: e.clientX - sr.left,
+            y: e.clientY - sr.top,
         };
         setDragging(true);
     };
@@ -36,20 +37,29 @@ function Draggable({ pos, onPosChange, zIndex = 40, children, getContainer, full
         if (!container || !selfRef.current) return;
 
         const cr = container.getBoundingClientRect();
-        const sw = selfRef.current.offsetWidth;
-        const sh = selfRef.current.offsetHeight;
+        const sr = selfRef.current.getBoundingClientRect();
 
-        const rawX = e.clientX - cr.left - offset.current.x;
-        const rawY = e.clientY - cr.top - offset.current.y;
+        const targetLeft = e.clientX - offset.current.x;
+        const targetTop = e.clientY - offset.current.y;
 
-        const maxX = fullContainment ? cr.width - sw : cr.width;
-        const maxY = fullContainment ? cr.height - sh : cr.height;
+        let dx = targetLeft - sr.left;
+        let dy = targetTop - sr.top;
 
-        const clampedX = Math.max(0, Math.min(rawX, maxX));
-        const clampedY = Math.max(0, Math.min(rawY, maxY));
+        if (fullContainment) {
+            const newLeft = sr.left + dx;
+            const newRight = sr.right + dx;
+            const newTop = sr.top + dy;
+            const newBottom = sr.bottom + dy;
 
-        onPosChange({ x: clampedX, y: clampedY });
-    }, [dragging, onPosChange, getContainer, fullContainment]);
+            if (newLeft < cr.left) dx += cr.left - newLeft;
+            else if (newRight > cr.right && sr.width <= cr.width) dx -= newRight - cr.right;
+
+            if (newTop < cr.top) dy += cr.top - newTop;
+            else if (newBottom > cr.bottom && sr.height <= cr.height) dy -= newBottom - cr.bottom;
+        }
+
+        onPosChange({ x: pos.x + dx, y: pos.y + dy });
+    }, [dragging, pos.x, pos.y, onPosChange, getContainer, fullContainment]);
 
     const onMouseUp = useCallback(() => setDragging(false), []);
 
@@ -62,6 +72,28 @@ function Draggable({ pos, onPosChange, zIndex = 40, children, getContainer, full
         };
     }, [onMouseMove, onMouseUp]);
 
+    useEffect(() => {
+        if (!fullContainment || dragging) return;
+        const container = getContainer();
+        if (!container || !selfRef.current) return;
+
+        const cr = container.getBoundingClientRect();
+        const sr = selfRef.current.getBoundingClientRect();
+
+        let dx = 0;
+        let dy = 0;
+
+        if (sr.left < cr.left) dx = cr.left - sr.left;
+        else if (sr.right > cr.right && sr.width <= cr.width) dx = cr.right - sr.right;
+
+        if (sr.top < cr.top) dy = cr.top - sr.top;
+        else if (sr.bottom > cr.bottom && sr.height <= cr.height) dy = cr.bottom - sr.bottom;
+
+        if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+            onPosChange({ x: pos.x + dx, y: pos.y + dy });
+        }
+    });
+
     return (
         <div
             ref={selfRef}
@@ -73,6 +105,7 @@ function Draggable({ pos, onPosChange, zIndex = 40, children, getContainer, full
                 zIndex,
                 cursor: dragging ? 'grabbing' : 'grab',
                 userSelect: 'none',
+                ...style
             }}
         >
             {children}
@@ -92,7 +125,7 @@ function SurfaceAreaCylinders({ markDone, navBtn }: CommonProps) {
     const [substitution, setSubstitution] = useState('');
     const [feedback, setFeedback] = useState<'correct' | 'dim_wrong' | 'sub_wrong' | 'sa_wrong' | null>(null);
 
-    const [rulerPos, setRulerPos] = useState({ x: 150, y: 500 });
+    const [rulerPos, setRulerPos] = useState({ x: 150, y: 680 });
     const [rulerAngle, setRulerAngle] = useState(0);
     const [cylPos, setCylPos] = useState({ x: 150, y: 150 });
 
@@ -172,9 +205,9 @@ function SurfaceAreaCylinders({ markDone, navBtn }: CommonProps) {
     };
 
     return (
-        <div className="relative select-none">
+        <div className="relative select-none flex flex-col flex-1 h-full min-h-[850px]">
 
-            <div className="flex flex-col lg:flex-row gap-0 items-stretch">
+            <div className="flex flex-col lg:flex-row gap-0 items-stretch flex-1">
                 <div className="w-full lg:w-72 flex-shrink-0 space-y-4">
                     <div className="bg-white rounded-none p-6">
                         <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
@@ -197,17 +230,17 @@ function SurfaceAreaCylinders({ markDone, navBtn }: CommonProps) {
                     </div>
                 </div>
 
-                <div className="flex-1 w-full flex flex-col min-h-[600px]">
+                <div className="flex-1 w-full flex flex-col min-h-[780px]">
                     <div
                         ref={workspaceRef}
                         className="rounded-none relative overflow-hidden border border-slate-200 shadow-inner flex-1"
                         style={{
                             backgroundColor:'#f8fffc',
                             backgroundImage:[
-                                'linear-gradient(rgba(59,130,246,0.25) 1px, transparent 1px)',
-                                'linear-gradient(90deg, rgba(59,130,246,0.25) 1px, transparent 1px)',
-                                'linear-gradient(rgba(59,130,246,0.08) 1px, transparent 1px)',
-                                'linear-gradient(90deg, rgba(59,130,246,0.08) 1px, transparent 1px)'
+                                'linear-gradient(rgba(0,97,168,0.25) 1px, transparent 1px)',
+                                'linear-gradient(90deg, rgba(0,97,168,0.25) 1px, transparent 1px)',
+                                'linear-gradient(rgba(0,97,168,0.08) 1px, transparent 1px)',
+                                'linear-gradient(90deg, rgba(0,97,168,0.08) 1px, transparent 1px)'
                             ].join(','),
                             backgroundSize:'100px 100px, 100px 100px, 20px 20px, 20px 20px',
                             backgroundPosition:'-1px -1px, -1px -1px, -1px -1px, -1px -1px'
@@ -249,19 +282,24 @@ function SurfaceAreaCylinders({ markDone, navBtn }: CommonProps) {
                             <CylinderSVG r={r} h={h} PX={30} />
                         </Draggable>
 
-                        <Draggable pos={rulerPos} onPosChange={setRulerPos} zIndex={50} getContainer={getContainer} fullContainment={false}>
-                            <div style={{ transform: `rotate(${rulerAngle}deg)`, transformOrigin: '0 50%' }}>
-                                <RulerSVG onRotateMouseDown={handleRotateMouseDown} />
-                            </div>
+                        <Draggable 
+                            pos={rulerPos} 
+                            onPosChange={setRulerPos} 
+                            zIndex={50} 
+                            getContainer={getContainer} 
+                            fullContainment={true}
+                            style={{ transform: `rotate(${rulerAngle}deg)`, transformOrigin: '0 50%' }}
+                        >
+                            <RulerSVG onRotateMouseDown={handleRotateMouseDown} />
                         </Draggable>
                     </div>
                 </div>
 
                 <div className="w-full lg:w-80 flex-shrink-0 space-y-6">
-                    <div className="bg-[#0061a8] rounded-none p-6 shadow-sm text-white relative overflow-hidden">
-                        <p className="text-[10px] font-bold uppercase tracking-[0.2em] opacity-70 mb-2">Formula</p>
-                        <p className="text-xl font-bold leading-tight">Surface Area = 2πr × (h + r)</p>
-                        <p className="text-[11px] mt-2 opacity-60">π ≈ 3.142</p>
+                    <div className="bg-[#0061a8] rounded-none px-4 py-3 shadow-sm text-white relative overflow-hidden h-24 flex flex-col justify-center">
+                        <p className="text-[10px] font-bold uppercase tracking-[0.2em] opacity-70 mb-1">Formula</p>
+                        <p className="text-base font-bold leading-tight">Surface Area = 2πr × (h + r)</p>
+                        <p className="text-[11px] mt-1 opacity-60">π ≈ 3.142</p>
                     </div>
 
                     <div className="bg-white border border-slate-100 rounded-none p-6 shadow-sm space-y-8">
@@ -339,7 +377,7 @@ function SurfaceAreaCylinders({ markDone, navBtn }: CommonProps) {
                     </div>
                 </div>
             </div>
-            <div>{navBtn}</div>
+            <div className="mt-auto">{navBtn}</div>
         </div>
     );
 }

@@ -233,10 +233,12 @@ function App() {
             }}>
                 <main style={{
                     flex: 1,
+                    display: 'flex',
+                    flexDirection: 'column',
                     padding: '0',
                     width: '100%',
                     margin: '0 auto',
-                    minHeight: 'calc(100vh - 80px)'
+                    minHeight: 'calc(100vh - 60px)'
                 }}>
                     {renderSection()}
                 </main>

@@ -93,9 +93,9 @@ function CalcPanel({
 
     return (
         <div style={{width:250,flexShrink:0,borderRadius:0,overflow:'hidden',boxShadow:'0 4px 24px rgba(0,0,0,.13)',background:'#fff',display:'flex',flexDirection:'column'}}>
-            <div style={{background:blue,padding:'16px 16px 12px',color:'#fff'}}>
-                <p style={{fontSize:10,fontWeight:700,letterSpacing:'1.5px',opacity:.85,margin:'0 0 6px'}}>FORMULA</p>
-                <p style={{fontSize:18,fontWeight:800,margin:'0 0 6px'}}>Area = (θ/360) × π × r²</p>
+            <div style={{background:blue,padding:'12px 16px',color:'#fff',height:96,display:'flex',flexDirection:'column',justifyContent:'center'}}>
+                <p style={{fontSize:10,fontWeight:700,letterSpacing:'1.5px',opacity:.85,margin:'0 0 4px'}}>FORMULA</p>
+                <p style={{fontSize:15,fontWeight:800,margin:'0 0 4px'}}>Area = (θ/360) × π × r²</p>
                 <p style={{fontSize:11,opacity:.8,margin:0}}>π ≈ 3.1416</p>
             </div>
             <div style={{padding:14,display:'flex',flexDirection:'column',gap:12}}>
@@ -204,7 +204,7 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
     const wsRef = useRef<HTMLDivElement>(null);
 
 
-    const [rulerPos,  setRulerPos]  = useState({x:60, y:530});
+    const [rulerPos,  setRulerPos]  = useState({x:60, y:710});
     const [rulerAngle, setRulerAngle] = useState(0);
     const [pinPos,    setPinPos]    = useState({x:200,y:350});
     const [pencilPos, setPencilPos] = useState({x:380,y:350});
@@ -219,7 +219,7 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
     const [markedPoints, setMarkedPoints] = useState<{x:number;y:number;label:string}[]>([]);
 
     const handleReset = () => {
-        setRulerPos({x:60, y:530});
+        setRulerPos({x:60, y:710});
         setRulerAngle(0);
         setPinPos({x:200,y:350});
         setPencilPos({x:380,y:350});
@@ -549,8 +549,8 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
     const stepActive = phase==='measure'? (showConfirm?2:1) : phase==='draw'?2 : phase==='measure_angle'?3 : 4;
 
     return (
-        <div className="relative select-none">
-            <div className="flex flex-col lg:flex-row gap-0 items-stretch">
+        <div className="relative select-none flex flex-col flex-1 h-full min-h-[850px]">
+            <div className="flex flex-col lg:flex-row gap-0 items-stretch flex-1">
                 {/* LEFT: Steps */}
                 <div className="w-full lg:w-72 flex-shrink-0 space-y-4">
                     <div className="bg-white rounded-none p-6 h-full flex flex-col">
@@ -576,7 +576,7 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
                 </div>
 
                 {/* CENTER: Workspace */}
-                <div className="flex-1 w-full flex flex-col min-h-[600px]">
+                <div className="flex-1 w-full flex flex-col min-h-[780px]">
                     <div ref={wsRef}
                         onMouseDown={onDown} onMouseMove={onMove} onMouseUp={onUp} onMouseLeave={onUp}
                         onDoubleClick={(e) => {
@@ -590,10 +590,10 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
                             cursor:'default',
                             backgroundColor:'#f8fffc',
                             backgroundImage:[
-                                'linear-gradient(rgba(59,130,246,0.25) 1px, transparent 1px)',
-                                'linear-gradient(90deg, rgba(59,130,246,0.25) 1px, transparent 1px)',
-                                'linear-gradient(rgba(59,130,246,0.08) 1px, transparent 1px)',
-                                'linear-gradient(90deg, rgba(59,130,246,0.08) 1px, transparent 1px)'
+                                'linear-gradient(rgba(0,97,168,0.25) 1px, transparent 1px)',
+                                'linear-gradient(90deg, rgba(0,97,168,0.25) 1px, transparent 1px)',
+                                'linear-gradient(rgba(0,97,168,0.08) 1px, transparent 1px)',
+                                'linear-gradient(90deg, rgba(0,97,168,0.08) 1px, transparent 1px)'
                             ].join(','),
                             backgroundSize:'100px 100px, 100px 100px, 20px 20px, 20px 20px',
                             backgroundPosition:'-1px -1px, -1px -1px, -1px -1px, -1px -1px'
@@ -889,7 +889,7 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
                 />
             </div>
 
-            <div>{navBtn}</div>
+            <div className="mt-auto">{navBtn}</div>
         </div>
     );
 }

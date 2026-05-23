@@ -6,7 +6,7 @@ interface NavigationButtonsProps {
 
 function NavigationButtons({ currentIndex, total, onNavigate }: NavigationButtonsProps) {
     return (
-        <div className="flex justify-between items-center" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+        <div className="flex justify-between items-center bg-slate-50" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', borderTop: '2px solid #cbd5e1', padding: '16px 24px' }}>
             <button onClick={() => onNavigate('prev')} disabled={currentIndex === 0}
                 style={{
                     display: 'flex',

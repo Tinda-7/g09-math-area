@@ -5,8 +5,6 @@ import RulerSVG from './visualizations/RulerSVG';
 // ── Ruler SVG: 300px = 15cm (20px/cm) ──────────────────────────────────────
 // RulerSVG imported from visualizations
 
-
-// ── Generic Draggable Component ──────────────────────────────────────────
 interface DraggableProps {
     pos: { x: number; y: number };
     onPosChange: (p: { x: number; y: number }) => void;
@@ -14,9 +12,10 @@ interface DraggableProps {
     children: React.ReactNode;
     getContainer: () => HTMLDivElement | null;
     fullContainment?: boolean;
+    style?: React.CSSProperties;
 }
 
-function Draggable({ pos, onPosChange, zIndex = 40, children, getContainer, fullContainment = true }: DraggableProps) {
+function Draggable({ pos, onPosChange, zIndex = 40, children, getContainer, fullContainment = true, style }: DraggableProps) {
     const [dragging, setDragging] = useState(false);
     const offset = useRef({ x: 0, y: 0 });
     const selfRef = useRef<HTMLDivElement>(null);
@@ -24,11 +23,11 @@ function Draggable({ pos, onPosChange, zIndex = 40, children, getContainer, full
     const onMouseDown = (e: React.MouseEvent) => {
         e.stopPropagation();
         const container = getContainer();
-        if (!container) return;
-        const r = container.getBoundingClientRect();
+        if (!container || !selfRef.current) return;
+        const sr = selfRef.current.getBoundingClientRect();
         offset.current = {
-            x: e.clientX - r.left - pos.x,
-            y: e.clientY - r.top - pos.y,
+            x: e.clientX - sr.left,
+            y: e.clientY - sr.top,
         };
         setDragging(true);
     };
@@ -39,21 +38,29 @@ function Draggable({ pos, onPosChange, zIndex = 40, children, getContainer, full
         if (!container || !selfRef.current) return;
 
         const cr = container.getBoundingClientRect();
-        const sw = selfRef.current.offsetWidth;
-        const sh = selfRef.current.offsetHeight;
+        const sr = selfRef.current.getBoundingClientRect();
 
-        const rawX = e.clientX - cr.left - offset.current.x;
-        const rawY = e.clientY - cr.top - offset.current.y;
+        const targetLeft = e.clientX - offset.current.x;
+        const targetTop = e.clientY - offset.current.y;
 
-        // Clamp — element stays fully inside container or only origin stays inside
-        const maxX = fullContainment ? cr.width - sw : cr.width;
-        const maxY = fullContainment ? cr.height - sh : cr.height;
+        let dx = targetLeft - sr.left;
+        let dy = targetTop - sr.top;
 
-        const clampedX = Math.max(0, Math.min(rawX, maxX));
-        const clampedY = Math.max(0, Math.min(rawY, maxY));
+        if (fullContainment) {
+            const newLeft = sr.left + dx;
+            const newRight = sr.right + dx;
+            const newTop = sr.top + dy;
+            const newBottom = sr.bottom + dy;
 
-        onPosChange({ x: clampedX, y: clampedY });
-    }, [dragging, onPosChange, getContainer, fullContainment]);
+            if (newLeft < cr.left) dx += cr.left - newLeft;
+            else if (newRight > cr.right && sr.width <= cr.width) dx -= newRight - cr.right;
+
+            if (newTop < cr.top) dy += cr.top - newTop;
+            else if (newBottom > cr.bottom && sr.height <= cr.height) dy -= newBottom - cr.bottom;
+        }
+
+        onPosChange({ x: pos.x + dx, y: pos.y + dy });
+    }, [dragging, pos.x, pos.y, onPosChange, getContainer, fullContainment]);
 
     const onMouseUp = useCallback(() => setDragging(false), []);
 
@@ -66,6 +73,28 @@ function Draggable({ pos, onPosChange, zIndex = 40, children, getContainer, full
         };
     }, [onMouseMove, onMouseUp]);
 
+    useEffect(() => {
+        if (!fullContainment || dragging) return;
+        const container = getContainer();
+        if (!container || !selfRef.current) return;
+
+        const cr = container.getBoundingClientRect();
+        const sr = selfRef.current.getBoundingClientRect();
+
+        let dx = 0;
+        let dy = 0;
+
+        if (sr.left < cr.left) dx = cr.left - sr.left;
+        else if (sr.right > cr.right && sr.width <= cr.width) dx = cr.right - sr.right;
+
+        if (sr.top < cr.top) dy = cr.top - sr.top;
+        else if (sr.bottom > cr.bottom && sr.height <= cr.height) dy = cr.bottom - sr.bottom;
+
+        if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+            onPosChange({ x: pos.x + dx, y: pos.y + dy });
+        }
+    });
+
     return (
         <div
             ref={selfRef}
@@ -77,6 +106,7 @@ function Draggable({ pos, onPosChange, zIndex = 40, children, getContainer, full
                 zIndex,
                 cursor: dragging ? 'grabbing' : 'grab',
                 userSelect: 'none',
+                ...style
             }}
         >
             {children}
@@ -296,20 +326,25 @@ function RectangularPrisms({ markDone, navBtn }: CommonProps) {
                         </Draggable>
 
                         {/* ── Ruler ── */}
-                        <Draggable pos={rulerPos} onPosChange={setRulerPos} zIndex={50} getContainer={getContainer} fullContainment={false}>
-                            <div style={{ transform: `rotate(${rulerAngle}deg)`, transformOrigin: '0 50%' }}>
-                                <RulerSVG onRotateMouseDown={handleRotateMouseDown} />
+                        <Draggable 
+                            pos={rulerPos} 
+                            onPosChange={setRulerPos} 
+                            zIndex={50} 
+                            getContainer={getContainer} 
+                            fullContainment={true}
+                            style={{ transform: `rotate(${rulerAngle}deg)`, transformOrigin: '0 50%' }}
+                        >
+                            <RulerSVG onRotateMouseDown={handleRotateMouseDown} />
 
-                                {/* Angle badge */}
-                                <div style={{
-                                    position: 'absolute', bottom: -22, left: '50%',
-                                    transform: 'translateX(-50%)',
-                                    background: '#1e293b', color: '#f8fafc',
-                                    fontSize: 10, padding: '1px 6px', borderRadius: 0,
-                                    pointerEvents: 'none', whiteSpace: 'nowrap',
-                                }}>
-                                    {((rulerAngle % 360) + 360) % 360 | 0}°
-                                </div>
+                            {/* Angle badge */}
+                            <div style={{
+                                position: 'absolute', bottom: -22, left: '50%',
+                                transform: 'translateX(-50%)',
+                                background: '#1e293b', color: '#f8fafc',
+                                fontSize: 10, padding: '1px 6px', borderRadius: 0,
+                                pointerEvents: 'none', whiteSpace: 'nowrap',
+                            }}>
+                                {((rulerAngle % 360) + 360) % 360 | 0}°
                             </div>
                         </Draggable>
 
