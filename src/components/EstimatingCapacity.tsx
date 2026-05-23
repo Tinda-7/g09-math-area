@@ -197,6 +197,12 @@ function EstimatingCapacity({ markDone, navBtn }: CommonProps) {
     const [cylPos, setCylPos] = useState({ x: 50, y: 50 });
     const [rulerAngle, setRulerAngle] = useState(0);
 
+    const handleResetLayout = () => {
+        setRulerPos({ x: 100, y: 450 });
+        setRulerAngle(0);
+        setCylPos({ x: 50, y: 50 });
+    };
+
     const rotateDrag = useRef<{ active: boolean; angleOffset: number }>(
         { active: false, angleOffset: 0 }
     );
@@ -330,6 +336,21 @@ function EstimatingCapacity({ markDone, navBtn }: CommonProps) {
                                 </defs>
                                 <rect width="100%" height="100%" fill="url(#dots)" />
                             </svg>
+                        </div>
+
+                        {/* Reset Layout Button */}
+                        <div className="absolute top-4 left-4 flex gap-2 z-50">
+                            <button
+                                onClick={handleResetLayout}
+                                className="bg-white/90 hover:bg-white text-slate-600 px-3 py-1.5 rounded text-xs font-bold shadow-sm border border-slate-200 flex items-center gap-1.5 transition-colors"
+                                title="Reset layout to default positions"
+                            >
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                                    <path d="M3 3v5h5" />
+                                </svg>
+                                Reset
+                            </button>
                         </div>
 
                         {/* Draggable Cylinder and Ruler */}

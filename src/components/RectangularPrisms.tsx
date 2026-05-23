@@ -209,6 +209,12 @@ function RectangularPrisms({ markDone, navBtn }: CommonProps) {
     // ── Cuboid drag state ───────────────────────────────────────────────────
     const [cuboidPos, setCuboidPos] = useState({ x: 50, y: 50 });
 
+    const handleResetLayout = () => {
+        setRulerPos({ x: 100, y: 320 });
+        setRulerAngle(0);
+        setCuboidPos({ x: 50, y: 50 });
+    };
+
     const rotateDrag = useRef({ active: false, angleOffset: 0 });
     const workspaceRef = useRef<HTMLDivElement>(null);
 
@@ -320,6 +326,21 @@ function RectangularPrisms({ markDone, navBtn }: CommonProps) {
                         className="bg-slate-50 rounded-none relative overflow-hidden border border-slate-200 shadow-inner workspace-canvas"
                         style={{ height: 600 }}
                     >
+                        {/* Reset Layout Button */}
+                        <div className="absolute top-4 left-4 flex gap-2 z-50">
+                            <button
+                                onClick={handleResetLayout}
+                                className="bg-white/90 hover:bg-white text-slate-600 px-3 py-1.5 rounded text-xs font-bold shadow-sm border border-slate-200 flex items-center gap-1.5 transition-colors"
+                                title="Reset layout to default positions"
+                            >
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                                    <path d="M3 3v5h5" />
+                                </svg>
+                                Reset
+                            </button>
+                        </div>
+
                         {/* ── Cuboid ── */}
                         <Draggable pos={cuboidPos} onPosChange={setCuboidPos} zIndex={10} getContainer={getContainer}>
                             <InlineCuboid l={l} w={w} h={h} />
@@ -348,7 +369,7 @@ function RectangularPrisms({ markDone, navBtn }: CommonProps) {
                             </div>
                         </Draggable>
 
-                        <div className="absolute top-4 left-4 flex gap-2">
+                        <div className="absolute top-16 left-4 flex gap-2">
                             <span className="bg-white/80 backdrop-blur px-3 py-1.5 rounded-none text-[11px] font-semibold text-slate-500 border border-slate-100 shadow-sm">
                                 Measure each edge carefully
                             </span>

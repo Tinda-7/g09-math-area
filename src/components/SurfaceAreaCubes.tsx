@@ -127,6 +127,12 @@ function SurfaceAreaCubes({ markDone, navBtn }: CommonProps) {
     const [rulerAngle, setRulerAngle] = useState(0);
     const [cuboidPos, setCuboidPos] = useState({ x: 150, y: 150 });
 
+    const handleResetLayout = () => {
+        setRulerPos({ x: 150, y: 680 });
+        setRulerAngle(0);
+        setCuboidPos({ x: 150, y: 150 });
+    };
+
     const rotateDrag = useRef({ active: false, angleOffset: 0 });
     const workspaceRef = useRef<HTMLDivElement>(null);
 
@@ -239,6 +245,21 @@ function SurfaceAreaCubes({ markDone, navBtn }: CommonProps) {
                             backgroundPosition:'-1px -1px, -1px -1px, -1px -1px, -1px -1px'
                         }}
                     >
+                        {/* Reset Layout Button */}
+                        <div className="absolute top-4 left-4 flex gap-2 z-50">
+                            <button
+                                onClick={handleResetLayout}
+                                className="bg-white/90 hover:bg-white text-slate-600 px-3 py-1.5 rounded text-xs font-bold shadow-sm border border-slate-200 flex items-center gap-1.5 transition-colors"
+                                title="Reset layout to default positions"
+                            >
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                                    <path d="M3 3v5h5" />
+                                </svg>
+                                Reset
+                            </button>
+                        </div>
+
                         {/* Sliders Overlay */}
                         <div className="absolute top-4 right-4 z-40 bg-white/90 backdrop-blur-sm border border-slate-200 rounded-none p-4 shadow-sm w-96">
                             <div className="space-y-4">
