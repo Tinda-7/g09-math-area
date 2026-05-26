@@ -15,58 +15,193 @@ function dist(a: {x:number,y:number}, b: {x:number,y:number}) {
 function snapR(px:number){ return Math.round(px/PIX_PER_CM*10)/10; } // snap to 0.1 cm
 
 /* ── CalcPanel ── */
-function CalcPanel({ radius, area }: { radius:number; area:number }) {
-    const [inp,setInp] = useState('');
-    const [ok,setOk] = useState<boolean|null>(null);
-    useEffect(()=>{ setInp(''); setOk(null); },[radius]);
+type Phase='measure'|'draw'|'calculate'|'done';
+
+function CalcPanel({ radius, area, phase, setPhase, markDone }: { radius:number; area:number; phase: Phase; setPhase: (p:Phase)=>void; markDone:(s:string)=>void; }) {
+    const [radiusInp, setRadiusInp] = useState('');
+    const [r2Inp, setR2Inp] = useState('');
+    const [calcInp, setCalcInp] = useState('');
+    const [areaInp, setAreaInp] = useState('');
+
+    const [feedback, setFeedback] = useState<{
+        radius: boolean | null;
+        r2: boolean | null;
+        calc: boolean | null;
+        area: boolean | null;
+        message: string;
+    }>({ radius: null, r2: null, calc: null, area: null, message: '' });
+
+    useEffect(() => {
+        if (phase === 'measure' || phase === 'draw') {
+            setRadiusInp('');
+            setR2Inp('');
+            setCalcInp('');
+            setAreaInp('');
+            setFeedback({ radius: null, r2: null, calc: null, area: null, message: '' });
+        }
+    }, [phase]);
+
     const verify = () => {
-        const n = parseFloat(inp.replace(/[^0-9.]/g,''));
-        setOk(Math.abs(n-area)<0.5);
+        const rVal = parseFloat(radiusInp);
+        const r2Val = parseFloat(r2Inp);
+        const areaVal = parseFloat(areaInp);
+
+        if (isNaN(rVal) || isNaN(r2Val) || isNaN(areaVal) || !calcInp.trim()) {
+            setFeedback(f => ({ ...f, message: 'Please fill in all fields with numbers.' }));
+            return;
+        }
+
+        const isRadiusCorrect = Math.abs(rVal - radius) <= 0.2;
+        const isR2Correct = isRadiusCorrect && Math.abs(r2Val - (rVal**2)) <= 0.5;
+        
+        // checking if calculation uses 3.14 times r^2
+        const isCalcCorrect = calcInp.includes('3.14') && (calcInp.includes(rVal.toString()) || calcInp.includes(r2Val.toString()));
+        const isAreaCorrect = Math.abs(areaVal - area) <= 0.5;
+
+        const allCorrect = isRadiusCorrect && isR2Correct && isAreaCorrect;
+
+        setFeedback({
+            radius: isRadiusCorrect,
+            r2: isR2Correct,
+            calc: isCalcCorrect,
+            area: isAreaCorrect,
+            message: allCorrect
+                ? 'Excellent! All measurements and calculations are correct!'
+                : !isRadiusCorrect
+                ? 'Check your radius measurement.'
+                : !isR2Correct
+                ? 'Check your R² calculation.'
+                : 'Check your area calculation.'
+        });
+
+        if (allCorrect) {
+            setPhase('done');
+            markDone('circle-area');
+        }
     };
+
     const blue = '#0061a8';
+    const disabled = phase === 'measure' || phase === 'draw';
+
     return (
-        <div style={{width:230,flexShrink:0,borderRadius:0,overflow:'hidden',boxShadow:'0 4px 24px rgba(0,0,0,.13)',background:'#fff',display:'flex',flexDirection:'column'}}>
+        <div style={{width:240,flexShrink:0,borderRadius:0,overflow:'hidden',boxShadow:'0 4px 24px rgba(0,0,0,.13)',background:'#fff',display:'flex',flexDirection:'column'}}>
             <div style={{background:blue,padding:'12px 16px',color:'#fff',height:96,display:'flex',flexDirection:'column',justifyContent:'center'}}>
                 <p style={{fontSize:10,fontWeight:700,letterSpacing:'1.5px',opacity:.85,margin:'0 0 4px'}}>FORMULA</p>
                 <p style={{fontSize:16,fontWeight:800,margin:'0 0 4px'}}>Area = π × r²</p>
                 <p style={{fontSize:11,opacity:.8,margin:0}}>π ≈ 3.142</p>
             </div>
             <div style={{padding:14,display:'flex',flexDirection:'column',gap:12}}>
+                {/* 1. Radius Input */}
                 <div>
                     <p style={{fontSize:9,fontWeight:700,letterSpacing:'1px',color:'#64748b',margin:'0 0 4px'}}>RADIUS (R)</p>
-                    <div style={{border:'1.5px solid #e2e8f0',borderRadius:0,padding:'7px 10px',display:'flex',justifyContent:'space-between'}}>
-                        <span style={{fontWeight:700,color:'#1e293b'}}>{radius>0?radius.toFixed(1):'—'}</span>
-                        <span style={{color:'#94a3b8',fontSize:12}}>cm</span>
+                    <div style={{display:'flex', alignItems:'center', gap:6}}>
+                        <div style={{position:'relative', flex:1}}>
+                            <input
+                                type="text"
+                                value={radiusInp}
+                                onChange={e => { setRadiusInp(e.target.value); setFeedback(f => ({ ...f, radius: null })); }}
+                                disabled={disabled || phase === 'done'}
+                                placeholder={disabled ? 'Locked' : 'e.g. 6.0'}
+                                style={{
+                                    width:'100%', boxSizing:'border-box', border:`1.5px solid ${feedback.radius === null ? '#e2e8f0' : feedback.radius ? '#22c55e' : '#ef4444'}`,
+                                    borderRadius:0, padding:'7px 10px', fontSize:13, outline:'none'
+                                }}
+                            />
+                            <span style={{position:'absolute', right:10, top:8, color:'#94a3b8', fontSize:11}}>cm</span>
+                        </div>
+                        {feedback.radius !== null && (
+                            <span style={{fontSize:16}}>{feedback.radius ? '✅' : '❌'}</span>
+                        )}
                     </div>
                 </div>
+
+                {/* 2. R2 Input */}
                 <div>
                     <p style={{fontSize:9,fontWeight:700,letterSpacing:'1px',color:'#64748b',margin:'0 0 4px'}}>R²</p>
-                    <div style={{border:'1.5px solid #e2e8f0',borderRadius:0,padding:'7px 10px',display:'flex',justifyContent:'space-between',background:'#f8fafc'}}>
-                        <span style={{fontWeight:700,color:'#1e293b'}}>{radius>0?(radius**2).toFixed(2):'—'}</span>
-                        <span style={{color:'#94a3b8',fontSize:12}}>cm²</span>
+                    <div style={{display:'flex', alignItems:'center', gap:6}}>
+                        <div style={{position:'relative', flex:1}}>
+                            <input
+                                type="text"
+                                value={r2Inp}
+                                onChange={e => { setR2Inp(e.target.value); setFeedback(f => ({ ...f, r2: null })); }}
+                                disabled={disabled || phase === 'done'}
+                                placeholder={disabled ? 'Locked' : 'e.g. 36.0'}
+                                style={{
+                                    width:'100%', boxSizing:'border-box', border:`1.5px solid ${feedback.r2 === null ? '#e2e8f0' : feedback.r2 ? '#22c55e' : '#ef4444'}`,
+                                    borderRadius:0, padding:'7px 10px', fontSize:13, outline:'none'
+                                }}
+                            />
+                            <span style={{position:'absolute', right:10, top:8, color:'#94a3b8', fontSize:11}}>cm²</span>
+                        </div>
+                        {feedback.r2 !== null && (
+                            <span style={{fontSize:16}}>{feedback.r2 ? '✅' : '❌'}</span>
+                        )}
                     </div>
                 </div>
+
+                {/* 3. Calculation string */}
                 <div>
                     <p style={{fontSize:12,fontWeight:700,color:'#334155',margin:'0 0 5px'}}>Calculation (π × r²):</p>
-                    <input value={inp} onChange={e=>{setInp(e.target.value);setOk(null);}}
-                        placeholder={radius>0?`e.g. 3.14 × ${radius.toFixed(1)}²`:'Measure radius first'}
-                        style={{width:'100%',boxSizing:'border-box',border:`1.5px solid ${ok===null?'#e2e8f0':ok?'#22c55e':'#ef4444'}`,borderRadius:0,padding:'7px 10px',fontSize:13,outline:'none'}}/>
+                    <input
+                        type="text"
+                        value={calcInp}
+                        onChange={e => { setCalcInp(e.target.value); setFeedback(f => ({ ...f, calc: null })); }}
+                        disabled={disabled || phase === 'done'}
+                        placeholder={disabled ? 'Locked' : 'e.g. 3.142 × 6.0²'}
+                        style={{
+                            width:'100%', boxSizing:'border-box', border:`1.5px solid ${feedback.calc === null ? '#e2e8f0' : feedback.calc ? '#22c55e' : '#ef4444'}`,
+                            borderRadius:0, padding:'7px 10px', fontSize:13, outline:'none'
+                        }}
+                    />
                 </div>
+
+                {/* 4. Total Area Input */}
                 <div>
                     <p style={{fontSize:12,fontWeight:700,color:'#334155',margin:'0 0 5px'}}>Total Area:</p>
-                    <div style={{border:'1.5px solid #e2e8f0',borderRadius:0,padding:'9px 10px',background:'#f8fafc',display:'flex',justifyContent:'space-between',alignItems:'center'}}>
-                        <span style={{fontSize:18,fontWeight:700,color:'#1e293b'}}>{radius>0?area.toFixed(2):'?'}</span>
-                        {radius>0&&<span style={{fontSize:13,fontWeight:700,color:'#0288d1'}}>cm²</span>}
+                    <div style={{display:'flex', alignItems:'center', gap:6}}>
+                        <div style={{position:'relative', flex:1}}>
+                            <input
+                                type="text"
+                                value={areaInp}
+                                onChange={e => { setAreaInp(e.target.value); setFeedback(f => ({ ...f, area: null })); }}
+                                disabled={disabled || phase === 'done'}
+                                placeholder={disabled ? 'Locked' : 'Calculate...'}
+                                style={{
+                                    width:'100%', boxSizing:'border-box', border:`1.5px solid ${feedback.area === null ? '#e2e8f0' : feedback.area ? '#22c55e' : '#ef4444'}`,
+                                    borderRadius:0, padding:'7px 10px', fontSize:13, outline:'none'
+                                }}
+                            />
+                            <span style={{position:'absolute', right:10, top:8, color:'#0288d1', fontSize:11, fontWeight:700}}>cm²</span>
+                        </div>
+                        {feedback.area !== null && (
+                            <span style={{fontSize:16}}>{feedback.area ? '✅' : '❌'}</span>
+                        )}
                     </div>
                 </div>
-                <button onClick={verify} disabled={!inp.trim()||radius===0}
-                    style={{padding:'10px',borderRadius:0,border:'none',fontWeight:700,fontSize:13,cursor:inp.trim()&&radius>0?'pointer':'not-allowed',
-                        background:!inp.trim()||radius===0?'#e2e8f0':ok===true?'#22c55e':ok===false?'#ef4444':'#29b6f6',
-                        color:!inp.trim()||radius===0?'#94a3b8':'#fff',transition:'all .2s'}}>
-                    {ok===true?'✓ Correct!':ok===false?'✗ Try Again':'Verify Results'}
+
+                {/* Feedback Message */}
+                {feedback.message && (
+                    <div style={{
+                        padding: 8,
+                        fontSize: 12,
+                        textAlign: 'center',
+                        color: feedback.radius !== false && feedback.r2 !== false && feedback.area !== false ? '#16a34a' : '#ef4444',
+                        background: feedback.radius !== false && feedback.r2 !== false && feedback.area !== false ? '#f0fdf4' : '#fef2f2',
+                        border: `1px solid ${feedback.radius !== false && feedback.r2 !== false && feedback.area !== false ? '#bbf7d0' : '#fecaca'}`,
+                    }}>
+                        {feedback.message}
+                    </div>
+                )}
+
+                <button onClick={verify} disabled={disabled || phase === 'done' || !radiusInp || !r2Inp || !calcInp || !areaInp}
+                    style={{
+                        padding:'10px', borderRadius:0, border:'none', fontWeight:700, fontSize:13,
+                        cursor: disabled || phase === 'done' || !radiusInp || !r2Inp || !calcInp || !areaInp ? 'not-allowed' : 'pointer',
+                        background: disabled || phase === 'done' ? '#e2e8f0' : feedback.radius && feedback.r2 && feedback.area ? '#22c55e' : '#0ea5e9',
+                        color: disabled || phase === 'done' ? '#94a3b8' : '#fff', transition:'all .2s'
+                    }}>
+                    {phase === 'done' ? '✓ Verified!' : 'Verify Results'}
                 </button>
-                {ok===true&&<p style={{fontSize:11,color:'#16a34a',textAlign:'center',margin:'-4px 0 0'}}>Well done! A = {area.toFixed(2)} cm²</p>}
-                {ok===false&&<p style={{fontSize:11,color:'#dc2626',textAlign:'center',margin:'-4px 0 0'}}>Hint: 3.14 × {radius.toFixed(1)}² = {area.toFixed(2)}</p>}
             </div>
         </div>
     );
@@ -98,7 +233,6 @@ function InlineRuler({width}:{width:number}){
 
 
 /* ── Main Component ── */
-type Phase='measure'|'draw'|'done';
 
 export default function AreaCircle({ markDone, navBtn }: CommonProps) {
     const wsRef = useRef<HTMLDivElement>(null);
@@ -111,6 +245,7 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
     const [pencilPos, setPencilPos] = useState({x:380,y:350});
     const [radiusCm,  setRadiusCm]  = useState(0);
     const [phase,     setPhase]     = useState<Phase>('measure');
+    const [compassAngle, setCompassAngle] = useState(0);
     const [isAutoAnimating, setIsAutoAnimating] = useState(false);
 
     const [paths,       setPaths]       = useState<string[]>([]);
@@ -126,6 +261,7 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
         setPencilPos({x:380,y:350});
         setRadiusCm(0);
         setPhase('measure');
+        setCompassAngle(0);
         setPaths([]);
         setCurPath('');
         setSweepTotal(0);
@@ -135,6 +271,7 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
 
     const dragRef = useRef<{who:'ruler'|'pin'|'pencil'|null, ox:number, oy:number}>({who:null,ox:0,oy:0});
     const rotateDrag = useRef({ active: false, angleOffset: 0 });
+    const compassRotateDrag = useRef({ active: false, angleOffset: 0 });
     const lastAngRef = useRef<number|null>(null);
     const drawingRef = useRef(false);
 
@@ -161,16 +298,58 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
 
     const handleRotateMouseUp = useCallback(() => {
         rotateDrag.current.active = false;
-    }, []);
+        if (compassRotateDrag.current.active) {
+            compassRotateDrag.current.active = false;
+            setCurPath(p => {
+                if(p) setPaths(prev => [...prev, p]);
+                return '';
+            });
+        }
+    }, [setPaths]);
+
+    const handleCompassRotateMouseDown = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        e.preventDefault();
+        const r = wsRef.current!.getBoundingClientRect();
+        const mouseAngle = Math.atan2(
+            e.clientY - r.top - pinPos.y,
+            e.clientX - r.left - pinPos.x
+        ) * (180 / Math.PI);
+        compassRotateDrag.current = { active: true, angleOffset: compassAngle - mouseAngle };
+        setCurPath(`M ${pencilPos.x.toFixed(1)} ${pencilPos.y.toFixed(1)}`);
+    };
+
+    const handleCompassRotateMouseMove = useCallback((e: globalThis.MouseEvent) => {
+        if (!compassRotateDrag.current.active) return;
+        const r = wsRef.current!.getBoundingClientRect();
+        const mouseAngle = Math.atan2(
+            e.clientY - r.top - pinPos.y,
+            e.clientX - r.left - pinPos.x
+        ) * (180 / Math.PI);
+        const newAngle = mouseAngle + compassRotateDrag.current.angleOffset;
+        setCompassAngle(newAngle);
+
+        // Also update pencilPos based on new compass angle
+        const radiusPx = dist(pinPos, pencilPos);
+        const rad = (newAngle * Math.PI) / 180;
+        const cp = {
+            x: pinPos.x + radiusPx * Math.cos(rad),
+            y: pinPos.y + radiusPx * Math.sin(rad)
+        };
+        setPencilPos(cp);
+        setCurPath(p => p + ` L ${cp.x.toFixed(1)} ${cp.y.toFixed(1)}`);
+    }, [pinPos, pencilPos, compassAngle]);
 
     useEffect(() => {
         window.addEventListener('mousemove', handleRotateMouseMove);
         window.addEventListener('mouseup', handleRotateMouseUp);
+        window.addEventListener('mousemove', handleCompassRotateMouseMove);
         return () => {
             window.removeEventListener('mousemove', handleRotateMouseMove);
             window.removeEventListener('mouseup', handleRotateMouseUp);
+            window.removeEventListener('mousemove', handleCompassRotateMouseMove);
         };
-    }, [handleRotateMouseMove, handleRotateMouseUp]);
+    }, [handleRotateMouseMove, handleRotateMouseUp, handleCompassRotateMouseMove]);
 
     const toWS = (e:{clientX:number,clientY:number}) => {
         const r = wsRef.current!.getBoundingClientRect();
@@ -284,6 +463,7 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
                 }
                 lastAngRef.current=ang;
                 setCurPath(p=>p+` L ${cp.x.toFixed(1)} ${cp.y.toFixed(1)}`);
+                setCompassAngle(ang * 180 / Math.PI);
             } else if(phase==='measure') {
                 const np = {x:pos.x-ox, y:pos.y-oy};
                 np.x = clamp(np.x, 20, wsRect.width - 20);
@@ -295,6 +475,7 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
                     np.x = Math.max(pinPos.x, np.x);
                 }
                 setPencilPos(np);
+                setCompassAngle(Math.atan2(np.y - pinPos.y, np.x - pinPos.x) * 180 / Math.PI);
             }
             return;
         }
@@ -305,7 +486,7 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
         if(who==='pencil' && phase==='draw' && drawingRef.current){
             drawingRef.current=false;
             if(curPath) { setPaths(p=>[...p,curPath]); setCurPath(''); }
-            if(sweepTotal>=340){ setPhase('done'); markDone('circle-area'); }
+            if(sweepTotal>=340){ setPhase('calculate'); }
         }
         dragRef.current={who:null,ox:0,oy:0};
     }, [phase, curPath, sweepTotal, markDone]);
@@ -345,9 +526,8 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
                 setPaths([pathPoints]);
                 setCurPath('');
                 setSweepTotal(360);
-                setPhase('done');
+                setPhase('calculate');
                 setIsAutoAnimating(false);
-                markDone('circle-area');
             }
         };
 
@@ -367,8 +547,6 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
         {id:5, label:'Calculate the area using the formula A = π × r².'},
     ];
     const stepActive = phase==='measure'? (showConfirm?2:1) : phase==='draw'?3:5;
-
-    useEffect(()=>{ if(phase==='done') markDone('circle-area'); },[phase,markDone]);
 
     return (
         <div className="relative select-none flex flex-col flex-1 h-full min-h-[850px]">
@@ -463,18 +641,19 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
                         const h = Math.sqrt(Math.max(0, legLength * legLength - half * half));
                         const svgW = Math.max(300, clamped + 100);
                         const cX = svgW / 2;
-                        const topY = 40;
+                        const topY = 50;
                         // Pin tip in SVG space: (cX - half, topY + h)
                         // We want that point at pinPos on screen
                         const left = pinPos.x - (cX - half);
                         const top  = pinPos.y - (topY + h);
-                        const rotationAngle = (Math.atan2(pencilPos.y - pinPos.y, pencilPos.x - pinPos.x) * 180) / Math.PI;
+                        
                         return (
                             <div style={{position:'absolute', left, top, zIndex:15, pointerEvents:'none'}}>
                                 <CompassSVG 
                                     radius={spreadPxDisplay / PIX_PER_CM} 
                                     pixelsPerCm={PIX_PER_CM}
-                                    rotation={rotationAngle}
+                                    rotation={compassAngle}
+                                    onRotateMouseDown={handleCompassRotateMouseDown}
                                 />
                             </div>
                         );
@@ -490,69 +669,22 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
                         const rotRad = Math.atan2(pencilPos.y - pinPos.y, pencilPos.x - pinPos.x);
 
                         // Calculate hinge, top handle, and auto-draw badge coordinates
-                        const topHandleX = pinPos.x + half * Math.cos(rotRad) + (h + 30) * Math.sin(rotRad);
-                        const topHandleY = pinPos.y + half * Math.sin(rotRad) - (h + 30) * Math.cos(rotRad);
+                        const compA = (compassAngle * Math.PI) / 180;
+                        // Use the exact rotation logic from the SVG pivot (centerX - half, topY + h)
+                        // Vector from pivot to "between legs" point
+                        const localX = half;
+                        const localY = -90; 
+                        
+                        const topHandleX = pinPos.x + (localX * Math.cos(compA) - localY * Math.sin(compA));
+                        const topHandleY = pinPos.y + (localX * Math.sin(compA) + localY * Math.cos(compA));
 
-                        const autoDrawX = pinPos.x + half * Math.cos(rotRad) + (h + 75) * Math.sin(rotRad);
-                        const autoDrawY = pinPos.y + half * Math.sin(rotRad) - (h + 75) * Math.cos(rotRad);
+                        // Auto-draw button stays a bit higher
+                        const adY = -35;
+                        const autoDrawX = pinPos.x + (localX * Math.cos(compA) - adY * Math.sin(compA));
+                        const autoDrawY = pinPos.y + (localX * Math.sin(compA) + adY * Math.cos(compA));
 
                         return (
                             <>
-                                {/* Auto Draw 360° Button (attached just above the top handle) */}
-                                {phase === 'draw' && !isAutoAnimating && (
-                                    <button
-                                        onClick={startAutoDraw}
-                                        style={{
-                                            position: 'absolute',
-                                            left: autoDrawX - 60,
-                                            top: autoDrawY - 15,
-                                            width: 120,
-                                            height: 30,
-                                            background: 'linear-gradient(135deg, #f59e0b, #d97706)',
-                                            color: '#fff',
-                                            border: '2px solid #fff',
-                                            borderRadius: 0,
-                                            fontSize: 11,
-                                            fontWeight: 'bold',
-                                            cursor: 'pointer',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                            gap: 4,
-                                            boxShadow: '0 4px 10px rgba(217,119,6,0.3)',
-                                            zIndex: 35,
-                                            transition: 'all 0.2s',
-                                        }}
-                                        title="Click to draw the entire circle automatically"
-                                    >
-                                        ⚡ Auto Draw 360°
-                                    </button>
-                                )}
-
-                                {/* Auto-animating status badge */}
-                                {isAutoAnimating && (
-                                    <div
-                                        style={{
-                                            position: 'absolute',
-                                            left: autoDrawX - 60,
-                                            top: autoDrawY - 15,
-                                            width: 120,
-                                            height: 30,
-                                            background: '#1e293b',
-                                            color: '#f8fafc',
-                                            border: '2px solid #475569',
-                                            borderRadius: 0,
-                                            fontSize: 10,
-                                            fontWeight: 'bold',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                            zIndex: 35,
-                                        }}
-                                    >
-                                        Drawing circle...
-                                    </div>
-                                )}
 
                                 {/* Top Handle Drag Grip (moves compass) */}
                                 {!isAutoAnimating && (
@@ -560,15 +692,15 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
                                         data-who="pin"
                                         style={{
                                             position: 'absolute',
-                                            left: topHandleX - 40,
-                                            top: topHandleY - 12,
-                                            width: 80,
-                                            height: 24,
+                                            left: topHandleX - 30,
+                                            top: topHandleY - 10,
+                                            width: 60,
+                                            height: 20,
                                             borderRadius: 0,
                                             background: 'rgba(30, 41, 59, 0.95)',
-                                            border: '1.5px solid #64748b',
+                                            border: '1px solid #64748b',
                                             color: '#cbd5e1',
-                                            fontSize: 9,
+                                            fontSize: 8,
                                             fontWeight: 'bold',
                                             display: 'flex',
                                             alignItems: 'center',
@@ -671,7 +803,7 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
                 </div>
 
                 {/* RIGHT: CalcPanel */}
-                <CalcPanel radius={radiusDisplay} area={area}/>
+                <CalcPanel radius={radiusDisplay} area={area} phase={phase} setPhase={setPhase} markDone={markDone} />
             </div>
             <div className="mt-auto">{navBtn}</div>
         </div>

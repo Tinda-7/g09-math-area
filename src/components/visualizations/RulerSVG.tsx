@@ -138,7 +138,6 @@ const RulerSVG: React.FC<RulerSVGProps> = ({
                 <g 
                     onMouseDown={onRotateMouseDown} 
                     style={{ cursor: 'alias' }}
-                    className="hover:scale-105 transition-transform origin-center"
                 >
                     {/* Outer glow/border ring */}
                     <circle 

@@ -6,9 +6,17 @@ interface CompassSVGProps {
     style?: React.CSSProperties;
     pixelsPerCm?: number;
     rotation?: number; // Tilt angle in degrees, rotated around the pin tip
+    onRotateMouseDown?: (e: React.MouseEvent<SVGGElement>) => void;
 }
 
-const CompassSVG: React.FC<CompassSVGProps> = ({ radius, className = '', style, pixelsPerCm = 30, rotation = 0 }) => {
+const CompassSVG: React.FC<CompassSVGProps> = ({ 
+    radius, 
+    className = '', 
+    style, 
+    pixelsPerCm = 30, 
+    rotation = 0,
+    onRotateMouseDown
+}) => {
     // The radius is provided in 'cm' units (e.g., 5). We convert to pixels.
     const pixelRadius = radius * pixelsPerCm;
     
@@ -29,19 +37,13 @@ const CompassSVG: React.FC<CompassSVGProps> = ({ radius, className = '', style, 
     // Calculate the height of the hinge from the points
     const height = Math.sqrt(legLength * legLength - halfRadius * halfRadius);
     
-    // We want the pin point to be at a consistent relative position (e.g., origin of the SVG viewBox or centered)
-    // Let's make the hinge the origin (0, 0) for drawing, then transform the whole thing so the pin is where we need it.
-    // Actually, it's often easier to draw the compass centered and then translate it.
-    
     // SVG viewBox bounds: 
-    // The width needs to accommodate the max spread.
-    // The height needs to accommodate the legs + top knob.
     const svgWidth = Math.max(300, clampedRadius + 100);
-    const svgHeight = legLength + 60;
+    const svgHeight = legLength + 100; // Normal height
     
     // Center point of the SVG
     const centerX = svgWidth / 2;
-    const topY = 40; // Y coordinate of the hinge
+    const topY = 50; // Back to reasonable topY
 
     return (
         <svg 
@@ -113,6 +115,27 @@ const CompassSVG: React.FC<CompassSVGProps> = ({ radius, className = '', style, 
                     <line x1="-6" y1="-25" x2="6" y2="-25" stroke="#555" strokeWidth="1" />
                     <line x1="-6" y1="-20" x2="6" y2="-20" stroke="#555" strokeWidth="1" />
 
+                    {/* Free Rotation Handle (Orange Button) - Placed ON the hinge for a realistic look */}
+                    {onRotateMouseDown && (
+                        <g 
+                            transform="translate(0, 0)"
+                            onMouseDown={onRotateMouseDown}
+                            style={{ cursor: 'alias', pointerEvents: 'auto' }}
+                        >
+                            <circle r="18" fill="rgba(249,115,22,0.15)" />
+                            <circle r="15" fill="#f97316" stroke="#c2410c" strokeWidth="2" />
+                            <text 
+                                y={5} 
+                                textAnchor="middle" 
+                                fontSize="16" 
+                                fill="white" 
+                                fontWeight="bold" 
+                                style={{ userSelect: 'none', pointerEvents: 'none', fontFamily: 'Arial, sans-serif' }}
+                            >
+                                ↻
+                            </text>
+                        </g>
+                    )}
                 </g>
             </g>
         </svg>

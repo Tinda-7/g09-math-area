@@ -133,19 +133,30 @@ const ProtractorSVG: React.FC<ProtractorSVGProps> = ({
             <line x1={cx} y1={cy - 14} x2={cx} y2={cy + 2}
                 stroke="#006878" strokeWidth="0.8" />
 
-            {/* Red center dot — ROTATION HANDLE */}
-            <g
-                onMouseDown={onRotateMouseDown}
-                style={{ cursor: 'grab' }}
-            >
-                {/* Invisible larger hit area */}
-                <circle cx={cx} cy={cy} r={12} fill="transparent" />
-                {/* Visible red dot */}
-                <circle cx={cx} cy={cy} r={3.5}
-                    fill="#e53e3e" stroke="#c53030" strokeWidth="1" />
-                {/* Tiny inner highlight */}
-                <circle cx={cx - 1} cy={cy - 1} r={1} fill="rgba(255,255,255,0.5)" />
-            </g>
+            {/* Rotation Handle (Circular Orange Grip) - Positioned ON the plastic body for a realistic look */}
+            {onRotateMouseDown && (
+                <g 
+                    transform={`translate(${cx}, ${cy - outerR + 30})`}
+                    onMouseDown={onRotateMouseDown} 
+                    style={{ cursor: 'alias', pointerEvents: 'auto' }}
+                >
+                    {/* Outer glow/border ring */}
+                    <circle r="19" fill="rgba(249,115,22,0.15)" />
+                    {/* Orange circle */}
+                    <circle r="15" fill="#f97316" stroke="#c2410c" strokeWidth="2" />
+                    {/* Rotate symbol in center */}
+                    <text 
+                        y={5}
+                        textAnchor="middle" 
+                        fontSize="15" 
+                        fill="white" 
+                        fontWeight="bold" 
+                        style={{ userSelect: 'none', pointerEvents: 'none', fontFamily: 'Arial, sans-serif' }}
+                    >
+                        ↻
+                    </text>
+                </g>
+            )}
         </svg>
     );
 };

@@ -210,6 +210,7 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
     const [pencilPos, setPencilPos] = useState({x:380,y:350});
     const [radiusCm,  setRadiusCm]  = useState(0);
     const [actualAngle, setActualAngle] = useState(0);
+    const [compassAngle, setCompassAngle] = useState(0);
     const [phase,     setPhase]     = useState<Phase>('measure');
     const [isAutoAnimating, setIsAutoAnimating] = useState(false);
 
@@ -226,6 +227,7 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
         setPencilPos({x:380,y:350});
         setRadiusCm(0);
         setActualAngle(0);
+        setCompassAngle(0);
         setPhase('measure');
         setPaths([]);
         setCurPath('');
@@ -246,6 +248,7 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
     const dragRef = useRef<{who:'ruler'|'pin'|'pencil'|'protractor'|null, ox:number, oy:number}>({who:null,ox:0,oy:0});
     const rotateDrag = useRef({ active: false, angleOffset: 0 });
     const protractorRotateDrag = useRef({ active: false, angleOffset: 0 });
+    const compassRotateDrag = useRef({ active: false, angleOffset: 0 });
 
     const lastAngRef = useRef<number|null>(null);
     const startAngRef = useRef<number|null>(null);
@@ -302,20 +305,63 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
 
     const handleProtractorRotateMouseUp = useCallback(() => {
         protractorRotateDrag.current.active = false;
-    }, []);
+        if (compassRotateDrag.current.active) {
+            compassRotateDrag.current.active = false;
+            setCurPath(p => {
+                if(p) setPaths(prev => [...prev, p]);
+                return '';
+            });
+        }
+    }, [setPaths]);
+
+    // Compass rotation
+    const handleCompassRotateMouseDown = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        e.preventDefault();
+        const r = wsRef.current!.getBoundingClientRect();
+        const mouseAngle = Math.atan2(
+            e.clientY - r.top - pinPos.y,
+            e.clientX - r.left - pinPos.x
+        ) * (180 / Math.PI);
+        compassRotateDrag.current = { active: true, angleOffset: compassAngle - mouseAngle };
+        setCurPath(`M ${pencilPos.x.toFixed(1)} ${pencilPos.y.toFixed(1)}`);
+    };
+
+    const handleCompassRotateMouseMove = useCallback((e: globalThis.MouseEvent) => {
+        if (!compassRotateDrag.current.active) return;
+        const r = wsRef.current!.getBoundingClientRect();
+        const mouseAngle = Math.atan2(
+            e.clientY - r.top - pinPos.y,
+            e.clientX - r.left - pinPos.x
+        ) * (180 / Math.PI);
+        const newAngle = mouseAngle + compassRotateDrag.current.angleOffset;
+        setCompassAngle(newAngle);
+
+        // Also update pencilPos based on new compass angle
+        const radiusPx = dist(pinPos, pencilPos);
+        const rad = (newAngle * Math.PI) / 180;
+        const cp = {
+            x: pinPos.x + radiusPx * Math.cos(rad),
+            y: pinPos.y + radiusPx * Math.sin(rad)
+        };
+        setPencilPos(cp);
+        setCurPath(p => p + ` L ${cp.x.toFixed(1)} ${cp.y.toFixed(1)}`);
+    }, [pinPos, pencilPos, compassAngle]);
 
     useEffect(() => {
         window.addEventListener('mousemove', handleRotateMouseMove);
         window.addEventListener('mouseup', handleRotateMouseUp);
         window.addEventListener('mousemove', handleProtractorRotateMouseMove);
         window.addEventListener('mouseup', handleProtractorRotateMouseUp);
+        window.addEventListener('mousemove', handleCompassRotateMouseMove);
         return () => {
             window.removeEventListener('mousemove', handleRotateMouseMove);
             window.removeEventListener('mouseup', handleRotateMouseUp);
             window.removeEventListener('mousemove', handleProtractorRotateMouseMove);
             window.removeEventListener('mouseup', handleProtractorRotateMouseUp);
+            window.removeEventListener('mousemove', handleCompassRotateMouseMove);
         };
-    }, [handleRotateMouseMove, handleRotateMouseUp, handleProtractorRotateMouseMove, handleProtractorRotateMouseUp]);
+    }, [handleRotateMouseMove, handleRotateMouseUp, handleProtractorRotateMouseMove, handleProtractorRotateMouseUp, handleCompassRotateMouseMove]);
 
     const toWS = (e:{clientX:number,clientY:number}) => {
         const r = wsRef.current!.getBoundingClientRect();
@@ -466,6 +512,7 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
                             const cp = {x:pinPos.x+Math.cos(curA)*r, y:pinPos.y+Math.sin(curA)*r};
                             setPencilPos(cp);
                             setCurPath(p=>p+` L ${cp.x.toFixed(1)} ${cp.y.toFixed(1)}`);
+                            setCompassAngle(curA * 180 / Math.PI);
                         }
                     }
                 }
@@ -480,11 +527,13 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
                     np.x = Math.max(pinPos.x, np.x);
                 }
                 setPencilPos(np);
+                setCompassAngle(Math.atan2(np.y - pinPos.y, np.x - pinPos.x) * 180 / Math.PI);
             } else {
                 const np = {x:pos.x-ox, y:pos.y-oy};
                 np.x = clamp(np.x, 20, wsRect.width - 20);
                 np.y = clamp(np.y, 250, wsRect.height - 20);
                 setPencilPos(np);
+                setCompassAngle(Math.atan2(np.y - pinPos.y, np.x - pinPos.x) * 180 / Math.PI);
             }
             return;
         }
@@ -671,8 +720,8 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
                             );
                         })()}
                         {/* Ongoing drawing paths */}
-                        {phase === 'draw' && paths.map((p,i)=><path key={i} d={p} fill="none" stroke="#0288d1" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round"/>)}
-                        {phase === 'draw' && curPath && <path d={curPath} fill="none" stroke="#0288d1" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round"/>}
+                        {paths.map((p,i)=><path key={i} d={p} fill="none" stroke="#0288d1" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round"/>)}
+                        {curPath && <path d={curPath} fill="none" stroke="#0288d1" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round"/>}
                         {/* Starting radius line while drawing */}
                         {phase === 'draw' && startAngRef.current !== null && (
                             <line x1={pinPos.x} y1={pinPos.y} x2={pinPos.x + Math.cos(startAngRef.current)*radiusCm*PIX_PER_CM} y2={pinPos.y + Math.sin(startAngRef.current)*radiusCm*PIX_PER_CM} stroke="#0288d1" strokeWidth={2.5} />
@@ -709,16 +758,17 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
                         const h = Math.sqrt(Math.max(0, legLength * legLength - half * half));
                         const svgW = Math.max(300, clamped + 100);
                         const cX = svgW / 2;
-                        const topY = 40;
+                        const topY = 50;
                         const left = pinPos.x - (cX - half);
                         const top  = pinPos.y - (topY + h);
-                        const rotationAngle = (Math.atan2(pencilPos.y - pinPos.y, pencilPos.x - pinPos.x) * 180) / Math.PI;
+                        
                         return (
                             <div style={{position:'absolute', left, top, zIndex:15, pointerEvents:'none'}}>
                                 <CompassSVG 
                                     radius={spreadPxDisplay / PIX_PER_CM} 
                                     pixelsPerCm={PIX_PER_CM}
-                                    rotation={rotationAngle}
+                                    rotation={compassAngle}
+                                    onRotateMouseDown={handleCompassRotateMouseDown}
                                 />
                             </div>
                         );
@@ -733,11 +783,16 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
                         const h = Math.sqrt(Math.max(0, legLength * legLength - half * half));
                         const rotRad = Math.atan2(pencilPos.y - pinPos.y, pencilPos.x - pinPos.x);
 
-                        const topHandleX = pinPos.x + half * Math.cos(rotRad) + (h + 30) * Math.sin(rotRad);
-                        const topHandleY = pinPos.y + half * Math.sin(rotRad) - (h + 30) * Math.cos(rotRad);
+                        const compA = (compassAngle * Math.PI) / 180;
+                        const localX = half;
+                        const localY = -90; 
+                        
+                        const topHandleX = pinPos.x + (localX * Math.cos(compA) - localY * Math.sin(compA));
+                        const topHandleY = pinPos.y + (localX * Math.sin(compA) + localY * Math.cos(compA));
 
-                        const autoDrawX = pinPos.x + half * Math.cos(rotRad) + (h + 75) * Math.sin(rotRad);
-                        const autoDrawY = pinPos.y + half * Math.sin(rotRad) - (h + 75) * Math.cos(rotRad);
+                        const adY = -35;
+                        const autoDrawX = pinPos.x + (localX * Math.cos(compA) - adY * Math.sin(compA));
+                        const autoDrawY = pinPos.y + (localX * Math.sin(compA) + adY * Math.cos(compA));
 
                         return (
                             <>
@@ -803,15 +858,15 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
                                         data-who="pin"
                                         style={{
                                             position: 'absolute',
-                                            left: topHandleX - 40,
-                                            top: topHandleY - 12,
-                                            width: 80,
-                                            height: 24,
+                                            left: topHandleX - 30,
+                                            top: topHandleY - 10,
+                                            width: 60,
+                                            height: 20,
                                             borderRadius: 0,
                                             background: 'rgba(30, 41, 59, 0.95)',
-                                            border: '1.5px solid #64748b',
+                                            border: '1px solid #64748b',
                                             color: '#cbd5e1',
-                                            fontSize: 9,
+                                            fontSize: 8,
                                             fontWeight: 'bold',
                                             display: 'flex',
                                             alignItems: 'center',
