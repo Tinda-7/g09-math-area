@@ -452,7 +452,7 @@ function EstimatingCapacity({ markDone, navBtn }: CommonProps) {
 
                 {/* 3. Calculations Column (Right) */}
                 <div className="w-full lg:w-72 flex-shrink-0 space-y-6">
-                    <div className="bg-[#0061a8] rounded-none p-5 shadow-lg shadow-teal-100 text-white">
+                    <div className="bg-[#1e293b] rounded-none p-5 shadow-lg shadow-teal-100 text-white">
                         <p className="text-[10px] font-bold uppercase tracking-widest opacity-80 mb-1">Formula</p>
                         <p className="text-xl font-black">Volume = π × r² × h</p>
                         <p className="text-[10px] mt-2 opacity-70">π ≈ 3.14159</p>

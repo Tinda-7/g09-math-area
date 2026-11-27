@@ -305,7 +305,7 @@ function SurfaceAreaCubes({ markDone, navBtn }: CommonProps) {
                 </div>
 
                 <div className="w-full lg:w-80 flex-shrink-0 space-y-6">
-                    <div className="bg-[#0061a8] rounded-none px-4 py-3 shadow-sm text-white relative overflow-hidden h-24 flex flex-col justify-center">
+                    <div className="bg-[#1e293b] rounded-none px-4 py-3 shadow-sm text-white relative overflow-hidden h-24 flex flex-col justify-center">
                         <p className="text-[10px] font-bold uppercase tracking-[0.2em] opacity-70 mb-1">Formula</p>
                         <p className="text-base font-bold leading-tight">Surface Area = 6 × a²</p>
                     </div>

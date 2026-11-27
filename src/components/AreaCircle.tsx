@@ -561,7 +561,7 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
                             {stepsInfo.map((s,i)=>(
                                 <li key={s.id} className="flex gap-3 transition-opacity duration-300" style={{ opacity: stepActive<s.id?.5:1 }}>
                                     <span className="text-black font-bold">{i+1}.</span>
-                                    <span style={{ color: stepActive===s.id?'#0061a8':'#475569', fontWeight: stepActive===s.id?600:400 }}>{s.label}</span>
+                                    <span style={{ color: stepActive===s.id?'#c2410c':'#475569', fontWeight: stepActive===s.id?600:400 }}>{s.label}</span>
                                 </li>
                             ))}
                         </ul>
@@ -781,7 +781,7 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
                                 setSweepTotal(0);
                                 setPaths([]); setCurPath('');
                             }}
-                                style={{padding:'10px 28px',background:'#3b82f6',color:'#fff',border:'none',borderRadius:0,fontWeight:700,fontSize:14,cursor:'pointer',boxShadow:'0 4px 14px rgba(59,130,246,.4)'}}>
+                                style={{padding:'10px 28px',background:'#f97316',color:'#fff',border:'none',borderRadius:'0.5rem',fontWeight:700,fontSize:14,cursor:'pointer',boxShadow:'0 4px 14px rgba(249,115,22,.35)'}}>
                                 Confirm Radius ({snapR(spreadPx).toFixed(1)} cm) →
                             </button>
                         </div>
