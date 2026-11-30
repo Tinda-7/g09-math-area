@@ -176,3 +176,16 @@ export function ActivityMenu({ items, current, completed, onSelect }: {
         </div>
     );
 }
+
+/** A typed measurement within `tol` of the true length (the same tolerance Verify uses). */
+export const near = (input: string, actual: number, tol: number) =>
+    input.trim() !== '' && !Number.isNaN(Number(input)) && Math.abs(Number(input) - actual) <= tol;
+
+/** Measurement box: turns green once the value matches. No red, so learners measure instead of guessing. */
+export const measureClass = (ok: boolean) =>
+    `w-full rounded-lg px-4 py-3 text-sm focus:outline-none transition-colors border ${ok
+        ? 'bg-emerald-50 border-emerald-500 text-emerald-800 font-semibold'
+        : 'bg-white border-slate-300 focus:border-orange-500'}`;
+
+/** Green tick after a measurement label once it matches. */
+export const Tick = ({ ok }: { ok: boolean }) => (ok ? <span className="text-emerald-600 ml-1">✓</span> : null);

@@ -1,11 +1,14 @@
+import { Tag, type Known } from './Tag';
 interface CylinderSVGProps {
     r: number;
     h: number;
     PX?: number;
     showLabels?: boolean;
+    /** Correctly measured lengths to show on the tags. */
+    known?: Known;
 }
 
-function CylinderSVG({ r, h, PX = 20, showLabels = true }: CylinderSVGProps) {
+function CylinderSVG({ r, h, PX = 20, showLabels = true, known }: CylinderSVGProps) {
     const rPx = r * PX;
     const hPx = h * PX;
     
@@ -41,13 +44,11 @@ function CylinderSVG({ r, h, PX = 20, showLabels = true }: CylinderSVGProps) {
                     {/* Radius label indicator */}
                     <line x1={cx} y1={topY} x2={cx + rPx} y2={topY} stroke="#000" strokeWidth={1.5} strokeDasharray="2,2" />
                     <circle cx={cx} cy={topY} r={2} fill="#000" />
-                    <rect x={cx + rPx/2 - 20} y={topY - 24} width={40} height={18} rx={0} fill="#0f172a" />
-                    <text x={cx + rPx/2} y={topY - 12} textAnchor="middle" fontSize="10" fontWeight="bold" fill="#fbbf24">r = ?</text>
+                    <Tag x={cx + rPx/2} y={topY - 12} w={40} bg="#0f172a" color="#fbbf24" name="r" value={known?.r} />
 
                     {/* Height label indicator */}
                     <line x1={cx + rPx + 15} y1={topY} x2={cx + rPx + 15} y2={bottomY} stroke="#000" strokeWidth={1.5} />
-                    <rect x={cx + rPx + 20} y={(topY + bottomY)/2 - 9} width={40} height={18} rx={0} fill="#0f172a" />
-                    <text x={cx + rPx + 40} y={(topY + bottomY)/2 + 4} textAnchor="middle" fontSize="10" fontWeight="bold" fill="#34d399">h = ?</text>
+                    <Tag x={cx + rPx + 40} y={(topY + bottomY)/2 + 4} w={40} bg="#0f172a" color="#34d399" name="h" value={known?.h} />
                 </>
             )}
         </svg>

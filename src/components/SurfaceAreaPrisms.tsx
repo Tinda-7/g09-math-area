@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react';
 import { CommonProps } from '../types';
-import { PAPER, ProcedurePanel, CanvasToolbar, ResetButton } from './lab/LabKit';
+import { PAPER, ProcedurePanel, CanvasToolbar, ResetButton, Tick, measureClass, near } from './lab/LabKit';
 import PrismSVG from './visualizations/PrismSVG';
 import Draggable from './instruments/Draggable';
 import RulerInstrument from './instruments/RulerInstrument';
@@ -26,7 +26,11 @@ function SurfaceAreaPrisms({ markDone, activityMenu }: CommonProps) {
     const [prismPos, setPrismPos] = useState({ x: 150, y: 150 });
 
     /* Procedure progress: the first step whose inputs are still empty. */
-    const prismSteps = [inputB.trim() && inputH.trim(), inputTriArea.trim(), inputL.trim() && inputS.trim(), inputTwoTriArea.trim()];
+    /* Each value is checked as it is typed, with Verify's tolerances (slant ±0.5 cm, others ±0.1). */
+    const slant = Math.sqrt(h * h + (b / 2) ** 2);
+    const okB = near(inputB, b, 0.1), okH = near(inputH, h, 0.1), okL = near(inputL, l, 0.1), okS = near(inputS, slant, 0.5);
+    const okTri = near(inputTriArea, 0.5 * b * h, 0.1), okTwoTri = near(inputTwoTriArea, b * h, 0.1);
+    const prismSteps = [okB && okH, okTri, okL && okS, okTwoTri];
     const activeStep = prismSteps.findIndex(done => !done) === -1 ? 4 : prismSteps.findIndex(done => !done);
 
     const handleResetLayout = () => {
@@ -146,7 +150,7 @@ function SurfaceAreaPrisms({ markDone, activityMenu }: CommonProps) {
                         </div>
 
                         <Draggable pos={prismPos} onPosChange={setPrismPos} zIndex={10} getContainer={getContainer}>
-                            <PrismSVG b={b} h={h} l={l} PX={30} />
+                            <PrismSVG b={b} h={h} l={l} PX={30} known={{ b: okB ? b : undefined, h: okH ? h : undefined, L: okL ? l : undefined, s: okS ? slant : undefined }} />
                         </Draggable>
 
                         <RulerInstrument
@@ -171,19 +175,19 @@ function SurfaceAreaPrisms({ markDone, activityMenu }: CommonProps) {
                         {/* Measurements Section */}
                         <div className="grid grid-cols-2 gap-4">
                             {[
-                                { label: 'BASE (b) (cm)', value: inputB, setter: setInputB },
-                                { label: 'HEIGHT (h) (cm)', value: inputH, setter: setInputH },
-                                { label: 'LENGTH (L) (cm)', value: inputL, setter: setInputL },
-                                { label: 'SLANT (s) (cm)', value: inputS, setter: setInputS },
+                                { label: 'BASE (b) (cm)', value: inputB, setter: setInputB, ok: okB },
+                                { label: 'HEIGHT (h) (cm)', value: inputH, setter: setInputH, ok: okH },
+                                { label: 'LENGTH (L) (cm)', value: inputL, setter: setInputL, ok: okL },
+                                { label: 'SLANT (s) (cm)', value: inputS, setter: setInputS, ok: okS },
                             ].map((input) => (
                                 <div key={input.label} className="space-y-1.5">
-                                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{input.label}</label>
+                                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{input.label}<Tick ok={input.ok} /></label>
                                     <div className="relative group">
                                         <input
                                             type="text" value={input.value}
                                             placeholder="0.0"
                                             onChange={e => { input.setter(e.target.value); setFeedback(null); }}
-                                            className="w-full bg-white border border-slate-300 rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-orange-500 transition-colors"
+                                            className={measureClass(input.ok)}
                                         />
                                     </div>
                                 </div>
@@ -193,16 +197,16 @@ function SurfaceAreaPrisms({ markDone, activityMenu }: CommonProps) {
                         {/* Intermediate Calculations */}
                         <div className="grid grid-cols-2 gap-4 border-t border-slate-100 pt-6">
                             {[
-                                { label: 'AREA OF A TRIANGULAR FACE (cm²)', value: inputTriArea, setter: setInputTriArea },
-                                { label: 'AREA OF TWO TRIANGULAR FACES (cm²)', value: inputTwoTriArea, setter: setInputTwoTriArea },
+                                { label: 'AREA OF A TRIANGULAR FACE (cm²)', value: inputTriArea, setter: setInputTriArea, ok: okTri },
+                                { label: 'AREA OF TWO TRIANGULAR FACES (cm²)', value: inputTwoTriArea, setter: setInputTwoTriArea, ok: okTwoTri },
                             ].map((input) => (
                                 <div key={input.label} className="space-y-1.5">
-                                    <label className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">{input.label}</label>
+                                    <label className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">{input.label}<Tick ok={input.ok} /></label>
                                     <input
                                         type="text" value={input.value}
                                         placeholder="0.0"
                                         onChange={e => { input.setter(e.target.value); setFeedback(null); }}
-                                        className="w-full bg-white border border-slate-300 rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-orange-500 transition-colors"
+                                        className={measureClass(input.ok)}
                                     />
                                 </div>
                             ))}

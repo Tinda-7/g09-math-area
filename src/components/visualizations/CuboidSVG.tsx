@@ -1,12 +1,15 @@
+import { Tag, type Known } from './Tag';
 interface CuboidSVGProps {
     l: number;
     w: number;
     h: number;
     PX?: number;
     showLabels?: boolean;
+    /** Correctly measured lengths to show on the tags. */
+    known?: Known;
 }
 
-function CuboidSVG({ l, w, h, PX = 20, showLabels = true }: CuboidSVGProps) {
+function CuboidSVG({ l, w, h, PX = 20, showLabels = true, known }: CuboidSVGProps) {
     const lPx = l * PX;
     const hPx = h * PX;
     const wPx = w * PX;
@@ -47,16 +50,13 @@ function CuboidSVG({ l, w, h, PX = 20, showLabels = true }: CuboidSVGProps) {
             {showLabels && (
                 <>
                     {/* L indicator */}
-                    <rect x={(fBL[0] + fBR[0])/2 - 20} y={fBL[1] + 5} width={40} height={18} rx={0} fill="#0f172a" />
-                    <text x={(fBL[0] + fBR[0])/2} y={fBL[1] + 17} textAnchor="middle" fontSize="10" fontWeight="bold" fill="#fbbf24">L = ?</text>
+                    <Tag x={(fBL[0] + fBR[0])/2} y={fBL[1] + 17} w={40} bg="#0f172a" color="#fbbf24" name="L" value={known?.L} />
                     
                     {/* H indicator */}
-                    <rect x={fTL[0] - 45} y={(fTL[1] + fBL[1])/2 - 9} width={40} height={18} rx={0} fill="#0f172a" />
-                    <text x={fTL[0] - 25} y={(fTL[1] + fBL[1])/2 + 4} textAnchor="middle" fontSize="10" fontWeight="bold" fill="#34d399">H = ?</text>
+                    <Tag x={fTL[0] - 25} y={(fTL[1] + fBL[1])/2 + 4} w={40} bg="#0f172a" color="#34d399" name="H" value={known?.H} />
 
                     {/* W indicator */}
-                    <rect x={(fBR[0] + bBR[0])/2 + 5} y={(fBR[1] + bBR[1])/2 - 9} width={40} height={18} rx={0} fill="#1e3a8a" />
-                    <text x={(fBR[0] + bBR[0])/2 + 25} y={(fBR[1] + bBR[1])/2 + 4} textAnchor="middle" fontSize="10" fontWeight="bold" fill="#93c5fd">W = ?</text>
+                    <Tag x={(fBR[0] + bBR[0])/2 + 25} y={(fBR[1] + bBR[1])/2 + 4} w={40} bg="#1e3a8a" color="#93c5fd" name="W" value={known?.W} />
                 </>
             )}
         </svg>

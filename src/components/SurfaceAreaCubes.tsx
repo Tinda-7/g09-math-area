@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react';
 import { CommonProps } from '../types';
-import { PAPER, ProcedurePanel, CanvasToolbar, ResetButton } from './lab/LabKit';
+import { PAPER, ProcedurePanel, CanvasToolbar, ResetButton, Tick, measureClass, near } from './lab/LabKit';
 import CuboidSVG from './visualizations/CuboidSVG';
 import Draggable from './instruments/Draggable';
 import RulerInstrument from './instruments/RulerInstrument';
@@ -20,7 +20,9 @@ function SurfaceAreaCubes({ markDone, activityMenu }: CommonProps) {
 
     /* Procedure progress: the slider has been used (sticky), the measurements are entered, verified. */
     const [adjusted, setAdjusted] = useState(false);
-    const activeStep = !adjusted ? 0 : !(inputSide.trim()) ? 1 : 2;
+    /* Each measurement is checked as it is typed (same ±0.2 cm as Verify). */
+    const okSide = near(inputSide, side, 0.2);
+    const activeStep = !adjusted ? 0 : !okSide ? 1 : 2;
 
     const handleResetLayout = () => {
         setRulerPos({ x: 150, y: 680 });
@@ -106,7 +108,7 @@ function SurfaceAreaCubes({ markDone, activityMenu }: CommonProps) {
                         </div>
 
                         <Draggable pos={cuboidPos} onPosChange={setCuboidPos} zIndex={10} getContainer={getContainer}>
-                            <CuboidSVG l={side} w={side} h={side} PX={30} />
+                            <CuboidSVG l={side} w={side} h={side} PX={30} known={okSide ? { L: side, W: side, H: side } : undefined} />
                         </Draggable>
 
                         <RulerInstrument
@@ -132,13 +134,13 @@ function SurfaceAreaCubes({ markDone, activityMenu }: CommonProps) {
                         <div className="space-y-4">
                             <h4 className="text-sm font-bold text-slate-800 tracking-tight">Measurements</h4>
                             <div className="space-y-1.5">
-                                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">MEASURED SIDE (A) (CM)</label>
+                                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">MEASURED SIDE (A) (CM)<Tick ok={okSide} /></label>
                                 <div className="relative group">
                                     <input
                                         type="text" value={inputSide}
                                         placeholder="0.0"
                                         onChange={e => { setInputSide(e.target.value); setFeedback(null); }}
-                                        className="w-full bg-white border border-slate-300 rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-orange-500 transition-colors"
+                                        className={measureClass(okSide)}
                                     />
                                     <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">cm</span>
                                 </div>

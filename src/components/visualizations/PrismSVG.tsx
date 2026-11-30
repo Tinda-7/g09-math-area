@@ -1,12 +1,15 @@
+import { Tag, type Known } from './Tag';
 interface PrismSVGProps {
     b: number; // base of triangle
     h: number; // height of triangle
     l: number; // length of prism
     PX?: number;
     showLabels?: boolean;
+    /** Correctly measured lengths to show on the tags. */
+    known?: Known;
 }
 
-function PrismSVG({ b, h, l, PX = 20, showLabels = true }: PrismSVGProps) {
+function PrismSVG({ b, h, l, PX = 20, showLabels = true, known }: PrismSVGProps) {
     const bPx = b * PX;
     const hPx = h * PX;
     const lPx = l * PX;
@@ -47,21 +50,17 @@ function PrismSVG({ b, h, l, PX = 20, showLabels = true }: PrismSVGProps) {
             {showLabels && (
                 <>
                     {/* Base label */}
-                    <rect x={m + bPx/2 - 20} y={m + hPx + 5} width={40} height={18} rx={0} fill="#0f172a" />
-                    <text x={m + bPx/2} y={m + hPx + 17} textAnchor="middle" fontSize="10" fontWeight="bold" fill="#fbbf24">b = ?</text>
+                    <Tag x={m + bPx/2} y={m + hPx + 17} w={40} bg="#0f172a" color="#fbbf24" name="b" value={known?.b} />
 
                     {/* Height label */}
                     <line x1={m + bPx/2} y1={m} x2={m + bPx/2} y2={m + hPx} stroke="#000" strokeWidth={1} strokeDasharray="2,2" />
-                    <rect x={m + bPx/2 - 35} y={m + hPx/2 - 9} width={30} height={18} rx={0} fill="#0f172a" />
-                    <text x={m + bPx/2 - 20} y={m + hPx/2 + 4} textAnchor="middle" fontSize="10" fontWeight="bold" fill="#34d399">h = ?</text>
+                    <Tag x={m + bPx/2 - 20} y={m + hPx/2 + 4} w={30} bg="#0f172a" color="#34d399" name="h" value={known?.h} />
 
                     {/* Length label */}
-                    <rect x={m + bPx + dx/2 - 20} y={m + hPx - dy/2 + 10} width={40} height={18} rx={0} fill="#0f172a" />
-                    <text x={m + bPx + dx/2} y={m + hPx - dy/2 + 22} textAnchor="middle" fontSize="10" fontWeight="bold" fill="#93c5fd">L = ?</text>
+                    <Tag x={m + bPx + dx/2} y={m + hPx - dy/2 + 22} w={40} bg="#0f172a" color="#93c5fd" name="L" value={known?.L} />
 
                     {/* Slant side label */}
-                    <rect x={m + bPx/4 - 20} y={m + hPx/2 - 9} width={30} height={18} rx={0} fill="#0f172a" />
-                    <text x={m + bPx/4 - 5} y={m + hPx/2 + 4} textAnchor="middle" fontSize="10" fontWeight="bold" fill="#fb7185">s = ?</text>
+                    <Tag x={m + bPx/4 - 5} y={m + hPx/2 + 4} w={30} bg="#0f172a" color="#fb7185" name="s" value={known?.s} />
                 </>
             )}
         </svg>

@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react';
 import { CommonProps } from '../types';
-import { PAPER, ProcedurePanel, CanvasToolbar, ResetButton } from './lab/LabKit';
+import { PAPER, ProcedurePanel, CanvasToolbar, ResetButton, Tick, measureClass, near } from './lab/LabKit';
 import CuboidSVG from './visualizations/CuboidSVG';
 import Draggable from './instruments/Draggable';
 import RulerInstrument from './instruments/RulerInstrument';
@@ -24,7 +24,9 @@ function SurfaceAreaCuboids({ markDone, activityMenu }: CommonProps) {
 
     /* Procedure progress: the slider has been used (sticky), the measurements are entered, verified. */
     const [adjusted, setAdjusted] = useState(false);
-    const activeStep = !adjusted ? 0 : !(inputL.trim() && inputW.trim() && inputH.trim()) ? 1 : 2;
+    /* Each measurement is checked as it is typed (same ±0.2 cm as Verify). */
+    const okL = near(inputL, l, 0.2), okW = near(inputW, w, 0.2), okH = near(inputH, h, 0.2);
+    const activeStep = !adjusted ? 0 : !(okL && okW && okH) ? 1 : 2;
 
     const handleResetLayout = () => {
         setRulerPos({ x: 150, y: 680 });
@@ -122,7 +124,7 @@ function SurfaceAreaCuboids({ markDone, activityMenu }: CommonProps) {
                         </div>
 
                         <Draggable pos={cuboidPos} onPosChange={setCuboidPos} zIndex={10} getContainer={getContainer}>
-                            <CuboidSVG l={l} w={w} h={h} PX={30} />
+                            <CuboidSVG l={l} w={w} h={h} PX={30} known={{ L: okL ? l : undefined, W: okW ? w : undefined, H: okH ? h : undefined }} />
                         </Draggable>
 
                         <RulerInstrument
@@ -148,18 +150,18 @@ function SurfaceAreaCuboids({ markDone, activityMenu }: CommonProps) {
                         <div className="space-y-4">
                             <h4 className="text-sm font-bold text-slate-800 tracking-tight">Measurements</h4>
                             {[
-                                { label: 'LENGTH (L) (CM)', value: inputL, setter: setInputL },
-                                { label: 'WIDTH (W) (CM)', value: inputW, setter: setInputW },
-                                { label: 'HEIGHT (H) (CM)', value: inputH, setter: setInputH },
+                                { label: 'LENGTH (L) (CM)', value: inputL, setter: setInputL, ok: okL },
+                                { label: 'WIDTH (W) (CM)', value: inputW, setter: setInputW, ok: okW },
+                                { label: 'HEIGHT (H) (CM)', value: inputH, setter: setInputH, ok: okH },
                             ].map((input) => (
                                 <div key={input.label} className="space-y-1.5">
-                                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{input.label}</label>
+                                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{input.label}<Tick ok={input.ok} /></label>
                                     <div className="relative group">
                                         <input
                                             type="text" value={input.value}
                                             placeholder="0.0"
                                             onChange={e => { input.setter(e.target.value); setFeedback(null); }}
-                                            className="w-full bg-white border border-slate-300 rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-orange-500 transition-colors"
+                                            className={measureClass(input.ok)}
                                         />
                                         <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">cm</span>
                                     </div>
