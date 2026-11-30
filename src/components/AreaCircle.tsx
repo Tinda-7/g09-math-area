@@ -259,6 +259,7 @@ export default function AreaCircle({ markDone, activityMenu }: CommonProps) {
     const compassTapRef = useRef<TapMemo>(null);
     const lastAngRef = useRef<number|null>(null);
     const drawingRef = useRef(false);
+    const drawRadiusRef = useRef(0);
     const [compassFlipped, setCompassFlipped] = useState(false);
     const [compassLabel, setCompassLabel] = useState(false);
     const [snapRing, setSnapRing] = useState<Pt|null>(null);
@@ -282,16 +283,36 @@ export default function AreaCircle({ markDone, activityMenu }: CommonProps) {
         rulerEdgePoint(rulerPos, rulerAngle, Math.max(toRulerLocal(pp, rulerPos, rulerAngle).x, minLocalX) - RULER_ZERO_X);
 
     /* Start drawing the circle from the pencil's current position. */
-    const beginDraw = (tip: Pt) => {
+    /*
+     * Like Grade 8, the compass draws whenever the head is turned. If the radius hasn't been
+     * confirmed yet, starting to draw confirms the current opening (to the nearest mm).
+     * Returns false when the compass is too closed to draw.
+     */
+    const beginDraw = (tip: Pt): boolean => {
+        let r = radiusCm * PIX_PER_CM;
+        if (phase === 'measure') {
+            const cm = snapR(spreadPx);
+            if (cm < 0.5) return false;
+            setRadiusCm(cm);
+            setPhase('draw');
+            setSweepTotal(0);
+            setPaths([]);
+            r = cm * PIX_PER_CM;
+        }
+        drawRadiusRef.current = r;
         drawingRef.current = true;
-        lastAngRef.current = Math.atan2(tip.y-pinPos.y, tip.x-pinPos.x);
-        setCurPath(`M ${tip.x.toFixed(1)} ${tip.y.toFixed(1)}`);
+        const ang = Math.atan2(tip.y-pinPos.y, tip.x-pinPos.x);
+        lastAngRef.current = ang;
+        const start = pointAt(pinPos, r, ang * 180 / Math.PI);
+        setPencilPos(start);
+        setCurPath(`M ${start.x.toFixed(1)} ${start.y.toFixed(1)}`);
         setCompassLabel(true);
+        return true;
     };
 
     /* Move the pencil round the needle towards `pos`, drawing and counting the sweep. */
     const drawTowards = (pos: Pt) => {
-        const r = radiusCm*PIX_PER_CM;
+        const r = drawRadiusRef.current;
         const dx=pos.x-pinPos.x, dy=pos.y-pinPos.y;
         const d=Math.sqrt(dx*dx+dy*dy)||r;
         const cp = {x:pinPos.x+dx/d*r, y:pinPos.y+dy/d*r};
@@ -335,11 +356,10 @@ export default function AreaCircle({ markDone, activityMenu }: CommonProps) {
             dragRef.current = { mode: 'resize', startR: spreadPx, axis: phi, start: pos,
                 gain: resizeGain(part, pos, pinPos, pencilPos, compassFlipped) };
             setCompassLabel(true);
-        } else if (part === 'pencil' && phase === 'draw') {
-            dragRef.current = { mode: 'draw' };
-            beginDraw(pencilPos);
+        } else if (part === 'pencil') {
+            if (beginDraw(pencilPos)) dragRef.current = { mode: 'draw' };
         } else if (part === 'handle' || part === 'silent-rotate') {
-            dragRef.current = { mode: 'turn', draw: part === 'handle' && phase === 'draw', startPhi: phi,
+            dragRef.current = { mode: 'turn', draw: part === 'handle', startPhi: phi,
                 startPointer: angleDeg(pinPos, pos), start: pos };
         } else if (part === 'needle' || part === 'move') {
             dragRef.current = { mode: 'move', ox: pos.x - pinPos.x, oy: pos.y - pinPos.y };
@@ -388,7 +408,7 @@ export default function AreaCircle({ markDone, activityMenu }: CommonProps) {
                 // The pencil touches the paper once the head has really turned.
                 if (!drawingRef.current) {
                     if (dist(pos, d.start) < DRAW_START_THRESHOLD) return;
-                    beginDraw(pencilPos);
+                    if (!beginDraw(pencilPos)) { dragRef.current = { ...d, draw: false }; setPencilPos(tip); return; }
                 }
                 drawTowards(tip);
             } else {

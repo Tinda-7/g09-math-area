@@ -271,6 +271,7 @@ export default function AreaSector({ markDone, activityMenu }: CommonProps) {
     const startAngRef = useRef<number|null>(null);
     const drawDirectionRef = useRef<number>(1);
     const drawingRef = useRef(false);
+    const drawRadiusRef = useRef(0);
 
     function toWS(e:{clientX:number,clientY:number}) {
         const r = wsRef.current!.getBoundingClientRect();
@@ -297,7 +298,25 @@ export default function AreaSector({ markDone, activityMenu }: CommonProps) {
     };
 
     /* Start drawing the sector from the pencil's current position. */
-    const beginDraw = (tip: Pt) => {
+    /*
+     * Like Grade 8, the compass draws whenever the head is turned. If the radius hasn't been
+     * confirmed yet, starting to draw confirms the current opening (to the nearest mm).
+     * Returns false when it can't draw (compass too closed, or the sector is already drawn).
+     */
+    const beginDraw = (tip: Pt): boolean => {
+        if (phase !== 'measure' && phase !== 'draw') return false;
+        let r = radiusCm * PIX_PER_CM;
+        if (phase === 'measure') {
+            const cm = snapR(spreadPx);
+            if (cm < 0.5) return false;
+            setRadiusCm(cm);
+            setPhase('draw');
+            setSweepTotal(0);
+            setPaths([]);
+            startAngRef.current = null;
+            r = cm * PIX_PER_CM;
+        }
+        drawRadiusRef.current = r;
         drawingRef.current = true;
         const ang = Math.atan2(tip.y-pinPos.y, tip.x-pinPos.x);
         lastAngRef.current = ang;
@@ -305,13 +324,16 @@ export default function AreaSector({ markDone, activityMenu }: CommonProps) {
             startAngRef.current = ang;
             drawDirectionRef.current = 1;
         }
-        setCurPath(`M ${tip.x.toFixed(1)} ${tip.y.toFixed(1)}`);
+        const start = pointAt(pinPos, r, ang * 180 / Math.PI);
+        setPencilPos(start);
+        setCurPath(`M ${start.x.toFixed(1)} ${start.y.toFixed(1)}`);
         setCompassLabel(true);
+        return true;
     };
 
     /* Move the pencil round the needle towards `pos`, drawing; a full turn completes the sector. */
     const drawTowards = (pos: Pt) => {
-        const r = radiusCm*PIX_PER_CM;
+        const r = drawRadiusRef.current;
         let curA = Math.atan2(pos.y-pinPos.y, pos.x-pinPos.x);
         if(lastAngRef.current===null) return;
         let diff = curA - lastAngRef.current;
@@ -382,11 +404,10 @@ export default function AreaSector({ markDone, activityMenu }: CommonProps) {
             dragRef.current = { mode: 'resize', startR: spreadPx, axis: phi, start: pos,
                 gain: resizeGain(part, pos, pinPos, pencilPos, compassFlipped) };
             setCompassLabel(true);
-        } else if (part === 'pencil' && phase === 'draw') {
-            dragRef.current = { mode: 'draw' };
-            beginDraw(pencilPos);
+        } else if (part === 'pencil') {
+            if (beginDraw(pencilPos)) dragRef.current = { mode: 'draw' };
         } else if (part === 'handle' || part === 'silent-rotate') {
-            dragRef.current = { mode: 'turn', draw: part === 'handle' && phase === 'draw', startPhi: phi,
+            dragRef.current = { mode: 'turn', draw: part === 'handle', startPhi: phi,
                 startPointer: angleDeg(pinPos, pos), start: pos };
         } else if (part === 'needle' || part === 'move') {
             dragRef.current = { mode: 'move', ox: pos.x - pinPos.x, oy: pos.y - pinPos.y };
@@ -453,8 +474,8 @@ export default function AreaSector({ markDone, activityMenu }: CommonProps) {
             if (d.draw) {
                 // The pencil touches the paper once the head has really turned.
                 if (!drawingRef.current) {
-                    if (dist(pos, d.start) < DRAW_START_THRESHOLD || phase !== 'draw') return;
-                    beginDraw(pencilPos);
+                    if (dist(pos, d.start) < DRAW_START_THRESHOLD) return;
+                    if (!beginDraw(pencilPos)) { dragRef.current = { ...d, draw: false }; setPencilPos(tip); return; }
                 }
                 drawTowards(tip);
             } else {
