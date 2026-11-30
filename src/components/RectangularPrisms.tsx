@@ -418,7 +418,7 @@ function RectangularPrisms({ markDone, navBtn }: CommonProps) {
 
                 {/* 3. Calculations Column (Right) */}
                 <div className="w-full lg:w-72 flex-shrink-0 space-y-6">
-                    <div className="bg-[#0061a8] rounded-none p-6 shadow-sm text-white relative overflow-hidden">
+                    <div className="bg-[#1e293b] rounded-none p-6 shadow-sm text-white relative overflow-hidden">
                         <p className="text-[10px] font-bold uppercase tracking-[0.2em] opacity-70 mb-2">Formula</p>
                         <p className="text-xl font-bold leading-tight">Surface Area = 2(lw + wh + hl)</p>
                     </div>

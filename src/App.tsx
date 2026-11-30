@@ -9,6 +9,7 @@ import Reflection from './components/Reflection';
 import AreaCircle from './components/AreaCircle';
 import AreaSector from './components/AreaSector';
 import { Section, CommonProps } from './types';
+import { labTheme, toolbarButton } from './theme/labTheme';
 
 interface NavItem extends Section {
     isDropdown?: boolean;
@@ -83,19 +84,20 @@ function App() {
             minHeight: '100vh',
             display: 'flex',
             flexDirection: 'column',
-            fontFamily: 'Arial, sans-serif',
+            fontFamily: labTheme.font,
             fontSize: '14px',
             background: '#f7fafc'
         }}>
-            {/* Premium Top Header */}
+            {/* Header in the Geometry 8 palette: white bar, slate title, orange Activities button */}
             <header style={{
-                background: '#0061a8',
-                color: 'white',
+                background: '#ffffff',
+                color: labTheme.textDark,
+                borderBottom: `0.0625rem solid ${labTheme.borderLight}`,
                 padding: '0',
                 display: 'flex',
                 alignItems: 'stretch',
                 justifyContent: 'space-between',
-                boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
+                boxShadow: '0 0.125rem 0.25rem rgba(0,0,0,0.05)',
                 zIndex: 1000,
                 height: '60px'
             }}>
@@ -112,7 +114,7 @@ function App() {
                 </div>
 
                 {/* Navigation Tabs */}
-                <nav style={{ display: 'flex', height: '100%', alignItems: 'stretch' }}>
+                <nav style={{ display: 'flex', height: '100%', alignItems: 'center', paddingRight: '1rem' }}>
                     {mainNavItems.map((item) => {
                         const isActive = current === item.id || (item.isDropdown && isExperimentActive);
                         const isDone = completed.includes(item.id) || (item.isDropdown && experiments.every(e => completed.includes(e)));
@@ -128,21 +130,14 @@ function App() {
                                             setDropdownOpen(false);
                                         }
                                     }}
+                                    aria-haspopup={item.isDropdown ? 'menu' : undefined}
+                                    aria-expanded={item.isDropdown ? dropdownOpen : undefined}
                                     style={{
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        padding: '0 2rem',
-                                        border: 'none',
-                                        background: isActive ? '#3498db' : 'transparent',
-                                        color: 'white',
-                                        cursor: 'pointer',
-                                        fontWeight: 600,
-                                        fontSize: '1rem',
-                                        transition: 'all 0.2s ease',
+                                        ...toolbarButton(false, { accent: true }),
+                                        height: '2.25rem',
                                         whiteSpace: 'nowrap',
                                         position: 'relative',
-                                        height: '100%'
+                                        opacity: isActive ? 1 : 0.92
                                     }}
                                 >
                                     <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -172,15 +167,15 @@ function App() {
                                 {item.isDropdown && dropdownOpen && (
                                     <div style={{
                                         position: 'absolute',
-                                        top: 'calc(100%)',
+                                        top: 'calc(100% + 0.375rem)',
                                         right: 0,
                                         width: '240px',
-                                        background: '#0061a8',
-                                        boxShadow: '0 10px 30px rgba(0,0,0,0.2)',
-                                        borderRadius: '0',
-                                        padding: '0',
+                                        background: '#ffffff',
+                                        boxShadow: '0 0.5rem 1.5rem rgba(15, 23, 42, 0.15)',
+                                        borderRadius: '0.5rem',
+                                        padding: '0.25rem',
                                         zIndex: 1001,
-                                        border: 'none'
+                                        border: `0.0625rem solid ${labTheme.borderLight}`
                                     }}>
                                         {experiments.map((expId) => {
                                             const expSection = sections.find(s => s.id === expId);
@@ -197,9 +192,10 @@ function App() {
                                                         padding: '12px 16px',
                                                         textAlign: 'left',
                                                         border: 'none',
-                                                        borderRadius: '0',
-                                                        background: current === expId ? '#3498db' : 'transparent',
-                                                        color: 'white',
+                                                        borderRadius: '0.375rem',
+                                                        background: current === expId ? '#fff7ed' : 'transparent',
+                                                        color: current === expId ? labTheme.accentBorder : labTheme.text,
+                                                        fontFamily: labTheme.font,
                                                         cursor: 'pointer',
                                                         fontSize: '0.95rem',
                                                         fontWeight: current === expId ? 700 : 500,
@@ -211,7 +207,7 @@ function App() {
                                                 >
                                                     <span style={{ fontSize: '1.2rem' }}>{expSection.icon}</span>
                                                     <span style={{ flex: 1 }}>{expSection.name}</span>
-                                                    {completed.includes(expId) && <span style={{ color: '#48bb78', fontWeight: 'bold' }}>✓</span>}
+                                                    {completed.includes(expId) && <span style={{ color: '#16a34a', fontWeight: 'bold' }}>✓</span>}
                                                 </button>
                                             );
                                         })}

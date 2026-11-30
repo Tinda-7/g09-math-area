@@ -639,7 +639,7 @@ export default function AreaSector({ markDone, navBtn }: CommonProps) {
                             {stepsInfo.map((s,i)=>(
                                 <li key={s.id} className="flex gap-3 transition-opacity duration-300" style={{ opacity: stepActive<s.id?.5:1 }}>
                                     <span className="text-black font-bold">{i+1}.</span>
-                                    <span style={{ color: stepActive===s.id?'#0061a8':'#475569', fontWeight: stepActive===s.id?600:400 }}>{s.label}</span>
+                                    <span style={{ color: stepActive===s.id?'#c2410c':'#475569', fontWeight: stepActive===s.id?600:400 }}>{s.label}</span>
                                 </li>
                             ))}
                         </ul>

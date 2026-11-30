@@ -1,43 +1,50 @@
+import { labTheme } from '../theme/labTheme';
+
 interface NavigationButtonsProps {
     currentIndex: number;
     total: number;
     onNavigate: (dir: 'next' | 'prev') => void;
 }
 
+// Back/Next in the Geometry 8 procedure-footer style: outlined Back, filled orange Next.
 function NavigationButtons({ currentIndex, total, onNavigate }: NavigationButtonsProps) {
+    const atStart = currentIndex === 0;
+    const atEnd = currentIndex === total - 1;
+    const base = {
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: '0.375rem',
+        minWidth: '6.5rem',
+        padding: '0.5rem 1rem',
+        borderRadius: '0.5rem',
+        fontSize: '0.9rem',
+        fontWeight: 700,
+        fontFamily: labTheme.font,
+        transition: 'all 0.2s'
+    } as const;
     return (
-        <div className="flex justify-between items-center bg-slate-50" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', borderTop: '2px solid #cbd5e1', padding: '16px 24px' }}>
-            <button onClick={() => onNavigate('prev')} disabled={currentIndex === 0}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', borderTop: `0.0625rem solid ${labTheme.borderLight}`, background: '#ffffff', boxShadow: '0 -0.25rem 0.75rem rgba(15, 23, 42, 0.05)', padding: '0.75rem 1.5rem' }}>
+            <button onClick={() => onNavigate('prev')} disabled={atStart} aria-label="Go to previous activity"
                 style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.5rem',
-                    padding: '0.75rem 1.5rem',
-                    borderRadius: '0',
-                    fontWeight: 600,
-                    transition: 'all 0.2s',
-                    border: 'none',
-                    cursor: currentIndex === 0 ? 'not-allowed' : 'pointer',
-                    background: currentIndex === 0 ? '#e2e8f0' : '#0061a8',
-                    color: currentIndex === 0 ? '#94a3b8' : 'white'
+                    ...base,
+                    border: `0.125rem solid ${atStart ? labTheme.borderLight : labTheme.accent}`,
+                    background: '#ffffff',
+                    color: atStart ? '#94a3b8' : labTheme.accentBorder,
+                    cursor: atStart ? 'not-allowed' : 'pointer'
                 }}>
-                <span>←</span><span>Back</span>
+                <span>←</span><span>BACK</span>
             </button>
-            <button onClick={() => onNavigate('next')} disabled={currentIndex === total - 1}
+            <button onClick={() => onNavigate('next')} disabled={atEnd} aria-label="Go to next activity"
                 style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.5rem',
-                    padding: '0.75rem 1.5rem',
-                    borderRadius: '0',
-                    fontWeight: 600,
-                    transition: 'all 0.2s',
-                    border: 'none',
-                    cursor: currentIndex === total - 1 ? 'not-allowed' : 'pointer',
-                    background: currentIndex === total - 1 ? '#e2e8f0' : '#0061a8',
-                    color: currentIndex === total - 1 ? '#94a3b8' : 'white'
+                    ...base,
+                    border: `0.125rem solid ${atEnd ? labTheme.borderLight : labTheme.accent}`,
+                    background: atEnd ? labTheme.borderLight : labTheme.accent,
+                    color: atEnd ? '#94a3b8' : '#ffffff',
+                    cursor: atEnd ? 'not-allowed' : 'pointer',
+                    boxShadow: atEnd ? 'none' : '0 0.25rem 0.625rem rgba(249, 115, 22, 0.24)'
                 }}>
-                <span>Next</span><span>→</span>
+                <span>NEXT</span><span>→</span>
             </button>
         </div>
     );
