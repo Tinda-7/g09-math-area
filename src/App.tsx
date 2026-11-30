@@ -3,7 +3,6 @@ import SurfaceAreaCubes from './components/SurfaceAreaCubes';
 import SurfaceAreaCuboids from './components/SurfaceAreaCuboids';
 import SurfaceAreaCylinders from './components/SurfaceAreaCylinders';
 import SurfaceAreaPrisms from './components/SurfaceAreaPrisms';
-import Reflection from './components/Reflection';
 import AreaCircle from './components/AreaCircle';
 import AreaSector from './components/AreaSector';
 import { ActivityMenu } from './components/lab/LabKit';
@@ -17,7 +16,6 @@ const sections: Section[] = [
     { id: 'prisms', name: 'Prisms' },
     { id: 'circle-area', name: 'Circle Area' },
     { id: 'sector-area', name: 'Sector Area' },
-    { id: 'reflection', name: 'Applications' },
 ];
 
 
@@ -42,7 +40,6 @@ function App() {
             case 'prisms': return <SurfaceAreaPrisms {...props} />;
             case 'circle-area': return <AreaCircle {...props} />;
             case 'sector-area': return <AreaSector {...props} />;
-            case 'reflection': return <Reflection {...props} />;
             default: return null;
         }
     };
