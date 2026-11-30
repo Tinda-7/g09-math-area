@@ -1,119 +1,9 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef } from 'react';
 import { CommonProps } from '../types';
 import CuboidSVG from './visualizations/CuboidSVG';
-import RulerSVG from './visualizations/RulerSVG';
+import Draggable from './instruments/Draggable';
+import RulerInstrument from './instruments/RulerInstrument';
 
-// ── Generic Draggable Component ──────────────────────────────────────────
-interface DraggableProps {
-    pos: { x: number; y: number };
-    onPosChange: (p: { x: number; y: number }) => void;
-    zIndex?: number;
-    children: React.ReactNode;
-    getContainer: () => HTMLDivElement | null;
-    fullContainment?: boolean;
-    style?: React.CSSProperties;
-}
-
-function Draggable({ pos, onPosChange, zIndex = 40, children, getContainer, fullContainment = true, style }: DraggableProps) {
-    const [dragging, setDragging] = useState(false);
-    const offset = useRef({ x: 0, y: 0 });
-    const selfRef = useRef<HTMLDivElement>(null);
-
-    const onMouseDown = (e: React.MouseEvent) => {
-        e.stopPropagation();
-        const container = getContainer();
-        if (!container || !selfRef.current) return;
-        const sr = selfRef.current.getBoundingClientRect();
-        offset.current = {
-            x: e.clientX - sr.left,
-            y: e.clientY - sr.top,
-        };
-        setDragging(true);
-    };
-
-    const onMouseMove = useCallback((e: globalThis.MouseEvent) => {
-        if (!dragging) return;
-        const container = getContainer();
-        if (!container || !selfRef.current) return;
-
-        const cr = container.getBoundingClientRect();
-        const sr = selfRef.current.getBoundingClientRect();
-
-        const targetLeft = e.clientX - offset.current.x;
-        const targetTop = e.clientY - offset.current.y;
-
-        let dx = targetLeft - sr.left;
-        let dy = targetTop - sr.top;
-
-        if (fullContainment) {
-            const newLeft = sr.left + dx;
-            const newRight = sr.right + dx;
-            const newTop = sr.top + dy;
-            const newBottom = sr.bottom + dy;
-
-            if (newLeft < cr.left) dx += cr.left - newLeft;
-            else if (newRight > cr.right && sr.width <= cr.width) dx -= newRight - cr.right;
-
-            if (newTop < cr.top) dy += cr.top - newTop;
-            else if (newBottom > cr.bottom && sr.height <= cr.height) dy -= newBottom - cr.bottom;
-        }
-
-        onPosChange({ x: pos.x + dx, y: pos.y + dy });
-    }, [dragging, pos.x, pos.y, onPosChange, getContainer, fullContainment]);
-
-    const onMouseUp = useCallback(() => setDragging(false), []);
-
-    useEffect(() => {
-        window.addEventListener('mousemove', onMouseMove);
-        window.addEventListener('mouseup', onMouseUp);
-        return () => {
-            window.removeEventListener('mousemove', onMouseMove);
-            window.removeEventListener('mouseup', onMouseUp);
-        };
-    }, [onMouseMove, onMouseUp]);
-
-    useEffect(() => {
-        if (!fullContainment || dragging) return;
-        const container = getContainer();
-        if (!container || !selfRef.current) return;
-
-        const cr = container.getBoundingClientRect();
-        const sr = selfRef.current.getBoundingClientRect();
-
-        let dx = 0;
-        let dy = 0;
-
-        if (sr.left < cr.left) dx = cr.left - sr.left;
-        else if (sr.right > cr.right && sr.width <= cr.width) dx = cr.right - sr.right;
-
-        if (sr.top < cr.top) dy = cr.top - sr.top;
-        else if (sr.bottom > cr.bottom && sr.height <= cr.height) dy = cr.bottom - sr.bottom;
-
-        if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
-            onPosChange({ x: pos.x + dx, y: pos.y + dy });
-        }
-    });
-
-    return (
-        <div
-            ref={selfRef}
-            onMouseDown={onMouseDown}
-            className="absolute"
-            style={{
-                left: pos.x,
-                top: pos.y,
-                zIndex,
-                cursor: dragging ? 'grabbing' : 'grab',
-                userSelect: 'none',
-                ...style
-            }}
-        >
-            {children}
-        </div>
-    );
-}
-
-// RulerSVG imported from visualizations
 
 function SurfaceAreaCubes({ markDone, navBtn }: CommonProps) {
     const [side, setSide] = useState(6);
@@ -133,48 +23,13 @@ function SurfaceAreaCubes({ markDone, navBtn }: CommonProps) {
         setCuboidPos({ x: 150, y: 150 });
     };
 
-    const rotateDrag = useRef({ active: false, angleOffset: 0 });
     const workspaceRef = useRef<HTMLDivElement>(null);
 
     const getContainer = () => workspaceRef.current;
 
-    const handleRotateMouseDown = (e: React.MouseEvent) => {
-        e.stopPropagation();
-        e.preventDefault();
-        const container = workspaceRef.current;
-        if (!container) return;
-        const r = container.getBoundingClientRect();
-        const mouseAngle = Math.atan2(
-            e.clientY - r.top - rulerPos.y,
-            e.clientX - r.left - rulerPos.x
-        ) * (180 / Math.PI);
-        rotateDrag.current = { active: true, angleOffset: rulerAngle - mouseAngle };
-    };
 
-    const handleRotateMouseMove = useCallback((e: globalThis.MouseEvent) => {
-        if (!rotateDrag.current.active) return;
-        const container = workspaceRef.current;
-        if (!container) return;
-        const r = container.getBoundingClientRect();
-        const mouseAngle = Math.atan2(
-            e.clientY - r.top - rulerPos.y,
-            e.clientX - r.left - rulerPos.x
-        ) * (180 / Math.PI);
-        setRulerAngle(mouseAngle + rotateDrag.current.angleOffset);
-    }, [rulerPos.x, rulerPos.y, rulerAngle]);
 
-    const handleRotateMouseUp = useCallback(() => {
-        rotateDrag.current.active = false;
-    }, []);
 
-    useEffect(() => {
-        window.addEventListener('mousemove', handleRotateMouseMove);
-        window.addEventListener('mouseup', handleRotateMouseUp);
-        return () => {
-            window.removeEventListener('mousemove', handleRotateMouseMove);
-            window.removeEventListener('mouseup', handleRotateMouseUp);
-        };
-    }, [handleRotateMouseMove, handleRotateMouseUp]);
 
     const checkAnswer = () => {
         const measuredSide = Number(inputSide);
@@ -291,16 +146,13 @@ function SurfaceAreaCubes({ markDone, navBtn }: CommonProps) {
                             <CuboidSVG l={side} w={side} h={side} PX={30} />
                         </Draggable>
 
-                        <Draggable 
-                            pos={rulerPos} 
-                            onPosChange={setRulerPos} 
-                            zIndex={50} 
-                            getContainer={getContainer} 
-                            fullContainment={true}
-                            style={{ transform: `rotate(${rulerAngle}deg)`, transformOrigin: '0 50%' }}
-                        >
-                            <RulerSVG onRotateMouseDown={handleRotateMouseDown} />
-                        </Draggable>
+                        <RulerInstrument
+                            pos={rulerPos}
+                            angle={rulerAngle}
+                            onPosChange={setRulerPos}
+                            onAngleChange={setRulerAngle}
+                            getContainer={getContainer}
+                        />
                     </div>
                 </div>
 

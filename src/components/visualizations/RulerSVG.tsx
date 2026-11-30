@@ -4,14 +4,15 @@ interface RulerSVGProps {
     width?: number;
     height?: number;
     className?: string;
-    onRotateMouseDown?: (e: React.MouseEvent<SVGGElement>) => void;
+    /** Draw the orange rotate handle at the right end (tagged data-part="rotate"). */
+    showRotateHandle?: boolean;
 }
 
 const RulerSVG: React.FC<RulerSVGProps> = ({ 
     width = 520, 
     height = 70, 
     className = '',
-    onRotateMouseDown
+    showRotateHandle = false
 }) => {
     // Spacing: 30 pixels per cm, so 3 pixels per mm.
     const ticks: React.ReactNode[] = [];
@@ -134,35 +135,19 @@ const RulerSVG: React.FC<RulerSVGProps> = ({
             </g>
 
             {/* Rotation Handle (Circular Orange Grip) at the right end */}
-            {onRotateMouseDown && (
-                <g 
-                    onMouseDown={onRotateMouseDown} 
-                    style={{ cursor: 'alias' }}
-                >
-                    {/* Outer glow/border ring */}
-                    <circle 
-                        cx={490} 
-                        cy={35} 
-                        r={21} 
-                        fill="rgba(249,115,22,0.15)" 
-                    />
-                    {/* Orange circle */}
-                    <circle 
-                        cx={490} 
-                        cy={35} 
-                        r={17} 
-                        fill="#f97316" 
-                        stroke="#c2410c" 
-                        strokeWidth="2" 
-                    />
-                    {/* Rotate symbol in center */}
-                    <text 
-                        x={490} 
-                        y={41} 
-                        textAnchor="middle" 
-                        fontSize="17" 
-                        fill="white" 
-                        fontWeight="bold" 
+            {showRotateHandle && (
+                <g data-part="rotate" style={{ cursor: 'alias' }}>
+                    {/* Invisible, larger hit area so the handle is easy to catch with a finger */}
+                    <circle cx={width - 30} cy={height / 2} r={32} fill="rgba(0,0,0,0.001)" />
+                    <circle cx={width - 30} cy={height / 2} r={21} fill="rgba(249,115,22,0.15)" />
+                    <circle cx={width - 30} cy={height / 2} r={17} fill="#f97316" stroke="#c2410c" strokeWidth="2" />
+                    <text
+                        x={width - 30}
+                        y={height / 2 + 6}
+                        textAnchor="middle"
+                        fontSize="17"
+                        fill="white"
+                        fontWeight="bold"
                         style={{ userSelect: 'none', pointerEvents: 'none', fontFamily: 'Arial, sans-serif' }}
                     >
                         ↻
