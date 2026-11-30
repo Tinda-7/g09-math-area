@@ -6,20 +6,26 @@ export type Pt = { x: number; y: number };
 export const PX_PER_CM = 30;
 export const PX_PER_MM = PX_PER_CM / 10;
 
-/** RulerSVG default size; the 0 cm mark sits RULER_ZERO_X in from the left edge. */
-export const RULER_W = 520;
-export const RULER_H = 70;
-export const RULER_ZERO_X = 15;
+/**
+ * Ruler drawn like the Grade 8 Geometrical Construction ruler: 10 px before 0 cm, 15 cm of
+ * marks, then 50 px for the rotation handle; 50 px tall. It measures along its top edge.
+ */
+export const RULER_CM = 15;
+export const RULER_ZERO_X = 10;
+export const RULER_W = RULER_ZERO_X + RULER_CM * PX_PER_CM + 50;
+export const RULER_H = 50;
+/** Rotate handle (centre in ruler coordinates) and its grab radius for mouse / touch. */
+export const RULER_HANDLE = { x: RULER_W - 15, y: RULER_H / 2, r: 12, grabMouse: 18, grabTouch: 34 };
 
-/** CSS transform-origin that makes a ruler rotate about its 0 cm mark. */
-export const RULER_ORIGIN = `${RULER_ZERO_X}px ${RULER_H / 2}px`;
+/** CSS transform-origin that makes a ruler rotate about its 0 cm mark on the measuring edge. */
+export const RULER_ORIGIN = `${RULER_ZERO_X}px 0px`;
 
-/** Where a ruler's 0 cm mark is in container coordinates (independent of angle). */
+/** Where a ruler's 0 cm mark (on its measuring edge) is in container coordinates, at any angle. */
 export function rulerZero(pos: Pt): Pt {
-    return { x: pos.x + RULER_ZERO_X, y: pos.y + RULER_H / 2 };
+    return { x: pos.x + RULER_ZERO_X, y: pos.y };
 }
 
-/** A container point in the ruler's own frame: x along the ruler from its left edge, y from the centre line. */
+/** A container point in the ruler's own frame: x from the ruler's left end, y from the measuring edge (into the ruler is +). */
 export function toRulerLocal(p: Pt, pos: Pt, angleDeg: number): Pt {
     const z = rulerZero(pos);
     const a = (-angleDeg * Math.PI) / 180;
@@ -29,6 +35,18 @@ export function toRulerLocal(p: Pt, pos: Pt, angleDeg: number): Pt {
         x: dx * Math.cos(a) - dy * Math.sin(a) + RULER_ZERO_X,
         y: dx * Math.sin(a) + dy * Math.cos(a),
     };
+}
+
+/** True when a ruler-frame point is on the ruler or within `tol` px outside its measuring edge. */
+export function onRuler(local: Pt, tol: number, minX = 0): boolean {
+    return local.y >= -tol && local.y <= RULER_H && local.x >= minX && local.x <= RULER_W;
+}
+
+/** Container point at distance `along` (px) from 0 cm on the ruler's measuring edge. */
+export function rulerEdgePoint(pos: Pt, angle: number, along: number): Pt {
+    const a = (angle * Math.PI) / 180;
+    const z = rulerZero(pos);
+    return { x: z.x + along * Math.cos(a), y: z.y + along * Math.sin(a) };
 }
 
 export function dist(a: Pt, b: Pt): number {

@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
 import RulerSVG from '../visualizations/RulerSVG';
 import {
-    Pt, RULER_H, RULER_ORIGIN, RULER_W, RULER_ZERO_X,
-    angleDeg, claimNudge, isDoubleTap, normAngle, nudgeFromKey, pointIn, releaseNudge, rulerZero, TapMemo, capturePointer, releasePointer,
+    Pt, RULER_HANDLE, RULER_ORIGIN, RULER_W, RULER_ZERO_X,
+    angleDeg, claimNudge, isDoubleTap, normAngle, nudgeFromKey, pointIn, releaseNudge, rulerZero, TapMemo, toRulerLocal, capturePointer, releasePointer,
 } from './geometry';
 
 interface RulerInstrumentProps {
@@ -24,8 +24,8 @@ const KEEP_IN_VIEW = 40;
 
 /**
  * A 15 cm ruler that behaves like the Grade 8 Geometrical Construction ruler:
- * drag the body to move it; drag the orange end handle (or Shift+drag) to rotate
- * it about the 0 cm mark; double-click or double-tap to turn it 90°; arrow keys
+ * drag the body to move it; drag the round end handle (or Shift+drag) to rotate
+ * it about the 0 cm mark on its measuring edge; double-click or double-tap to turn it 90°; arrow keys
  * nudge the last-held ruler 1 mm (Shift: 1 cm). Works with mouse, touch and pen.
  */
 export default function RulerInstrument({ pos, angle, onPosChange, onAngleChange, getContainer, zIndex = 50, children }: RulerInstrumentProps) {
@@ -74,7 +74,10 @@ export default function RulerInstrument({ pos, angle, onPosChange, onAngleChange
             return;
         }
         const p = pointIn(getContainer(), e);
-        const onHandle = !!(e.target as Element).closest('[data-part="rotate"]');
+        // Grade 8: the handle grabs within 18 px (34 px by touch) of its centre.
+        const local = toRulerLocal(p, pos, angle);
+        const grab = e.pointerType === 'mouse' ? RULER_HANDLE.grabMouse : RULER_HANDLE.grabTouch;
+        const onHandle = Math.hypot(local.x - RULER_HANDLE.x, local.y - RULER_HANDLE.y) <= grab;
         drag.current = onHandle || e.shiftKey
             ? { mode: 'rotate', offset: angle - angleDeg(rulerZero(pos), p) }
             : { mode: 'move', dx: p.x - pos.x, dy: p.y - pos.y };
@@ -103,7 +106,7 @@ export default function RulerInstrument({ pos, angle, onPosChange, onAngleChange
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
             onDoubleClick={e => e.stopPropagation()}
-            title="Drag to move. Drag the orange handle or Shift+drag to rotate. Double-click to turn 90°. Arrow keys nudge 1 mm (Shift: 1 cm)."
+            title="Drag to move. Drag the round handle or Shift+drag to rotate. Double-click to turn 90°. Arrow keys nudge 1 mm (Shift: 1 cm)."
             style={{
                 position: 'absolute',
                 left: pos.x,
@@ -116,7 +119,7 @@ export default function RulerInstrument({ pos, angle, onPosChange, onAngleChange
                 userSelect: 'none',
             }}
         >
-            <RulerSVG width={RULER_W} height={RULER_H} showRotateHandle />
+            <RulerSVG />
             {children}
         </div>
     );

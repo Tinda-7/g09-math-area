@@ -1,154 +1,42 @@
-import React from 'react';
+// The Grade 8 Geometrical Construction protractor: a glassy 180° semicircle, radius 150 px,
+// 0 on the left with the inner scale (180 − i) in grey, and a red centre dot to align with.
 
-interface ProtractorSVGProps {
-    width?: number;
-    height?: number;
-    /** Draw the middle grip (tagged data-part="grip"); drag it to move, drag elsewhere to rotate. */
-    showGrip?: boolean;
-}
+const R = 150;
+const FONT = 'Roboto, Arial, sans-serif';
 
-const ProtractorSVG: React.FC<ProtractorSVGProps> = ({
-    width = 340,
-    height = 185,
-    showGrip = false
-}) => {
-    const cx = width / 2;          // center X of the baseline
-    const cy = height - 12;        // center Y sits near the bottom
-    const outerR = 155;            // outer edge radius
-    const innerR = outerR - 8;     // just inside the rim
-    const tickOuterR = innerR - 2; // ticks start here
-    const labelOuterR = outerR - 28; // outer number ring
-    const labelInnerR = outerR - 44; // inner number ring
+/** Middle grip (centre-relative): drag here to move; drag anywhere else to rotate about the centre. */
+export const PROTRACTOR_GRIP = { halfWidth: 105, top: -95, bottom: 18 };
 
-    const ticks: React.ReactNode[] = [];
+/** SVG box; the centre dot sits at (cx, cy) inside it. */
+export const PROTRACTOR_BOX = { w: 2 * R + 4, h: R + 2 + PROTRACTOR_GRIP.bottom + 2, cx: R + 2, cy: R + 2 };
 
-    // Generate ticks from 0° to 180°
-    for (let deg = 0; deg <= 180; deg += 1) {
-        // SVG angle: 0° is at the right (3 o'clock). We want 0° at the right of the baseline.
-        // So angle in SVG = 180 - deg (to go counter-clockwise from right to left)
-        const svgDeg = 180 - deg;
-        const rad = (svgDeg * Math.PI) / 180;
-        const cos = Math.cos(rad);
-        const sin = Math.sin(rad);
-
-        let tickLen = 5;
-        let strokeColor = 'rgba(0, 120, 140, 0.5)';
-        let strokeW = 0.6;
-
-        if (deg % 10 === 0) {
-            tickLen = 14;
-            strokeColor = 'rgba(0, 100, 120, 0.9)';
-            strokeW = 1.3;
-        } else if (deg % 5 === 0) {
-            tickLen = 9;
-            strokeColor = 'rgba(0, 110, 130, 0.7)';
-            strokeW = 0.9;
-        }
-
-        const x1 = cx + tickOuterR * cos;
-        const y1 = cy - tickOuterR * sin;
-        const x2 = cx + (tickOuterR - tickLen) * cos;
-        const y2 = cy - (tickOuterR - tickLen) * sin;
-
-        ticks.push(
-            <line key={`t-${deg}`} x1={x1} y1={y1} x2={x2} y2={y2}
-                stroke={strokeColor} strokeWidth={strokeW} />
-        );
-
-        // Outer labels every 10° (reads 0→180 from right to left, the "outer" scale)
-        if (deg % 10 === 0) {
-            const lx = cx + labelOuterR * cos;
-            const ly = cy - labelOuterR * sin;
-            ticks.push(
-                <text key={`lo-${deg}`} x={lx} y={ly + 3.5}
-                    textAnchor="middle" fontSize="9" fontWeight="700"
-                    fill="#006878" fontFamily="Arial, sans-serif"
-                    style={{ userSelect: 'none' }}>
-                    {deg}
-                </text>
-            );
-
-            // Inner labels (reads 180→0 from right to left, the "inner" scale)
-            const innerDeg = 180 - deg;
-            const ilx = cx + labelInnerR * cos;
-            const ily = cy - labelInnerR * sin;
-            ticks.push(
-                <text key={`li-${deg}`} x={ilx} y={ily + 3}
-                    textAnchor="middle" fontSize="7.5" fontWeight="600"
-                    fill="#0097a7" fontFamily="Arial, sans-serif"
-                    style={{ userSelect: 'none' }}>
-                    {innerDeg}
-                </text>
-            );
+export default function ProtractorSVG() {
+    const marks: React.ReactNode[] = [];
+    for (let i = 0; i <= 180; i++) {
+        const isMajor = i % 10 === 0;
+        const isMid = i % 5 === 0 && !isMajor;
+        const len = isMajor ? 15 : isMid ? 10 : 5;
+        const a = ((-180 + i) * Math.PI) / 180; // i = 0 on the left, 180 on the right
+        const at = (r: number) => ({ x: r * Math.cos(a), y: r * Math.sin(a) });
+        const o = at(R), n = at(R - len);
+        marks.push(<line key={`t${i}`} x1={o.x} y1={o.y} x2={n.x} y2={n.y} stroke="#0c4a6e" strokeWidth={isMajor ? 2 : 1} />);
+        if (isMajor) {
+            const t1 = at(R - 25), t2 = at(R - 40);
+            marks.push(<text key={`o${i}`} x={t1.x} y={t1.y} textAnchor="middle" fontFamily={FONT} fontSize={12} fill="#075985">{i}</text>);
+            marks.push(<text key={`i${i}`} x={t2.x} y={t2.y} textAnchor="middle" fontFamily={FONT} fontSize={10} fill="#94a3b8">{180 - i}</text>);
         }
     }
-
-    // Build the semi-circle arc path for the body
-    const bodyPath = `
-        M ${cx - outerR} ${cy}
-        A ${outerR} ${outerR} 0 0 1 ${cx + outerR} ${cy}
-        L ${cx + innerR} ${cy}
-        A ${innerR} ${innerR} 0 0 0 ${cx - innerR} ${cy}
-        Z
-    `;
-
-    // Inner decorative ring
-    const decoR1 = outerR - 52;
-    const decoR2 = outerR - 60;
-
+    const { w, h, cx, cy } = PROTRACTOR_BOX;
     return (
-        <svg
-            width={width}
-            height={height}
-            viewBox={`0 0 ${width} ${height}`}
-            style={{ display: 'block', overflow: 'visible' }}
-        >
-            {/* Semi-transparent plastic body fill */}
-            <path
-                d={`M ${cx - outerR} ${cy} A ${outerR} ${outerR} 0 0 1 ${cx + outerR} ${cy} Z`}
-                fill="rgba(180, 225, 235, 0.55)"
-            />
-
-
-
-            {/* Inner decorative arcs */}
-            <path
-                d={`M ${cx - decoR1} ${cy} A ${decoR1} ${decoR1} 0 0 1 ${cx + decoR1} ${cy}`}
-                fill="none" stroke="rgba(0, 140, 160, 0.15)" strokeWidth="1"
-            />
-            <path
-                d={`M ${cx - decoR2} ${cy} A ${decoR2} ${decoR2} 0 0 1 ${cx + decoR2} ${cy}`}
-                fill="none" stroke="rgba(0, 140, 160, 0.12)" strokeWidth="0.8"
-            />
-
-            {/* Baseline */}
-            <line x1={cx - outerR} y1={cy} x2={cx + outerR} y2={cy}
-                stroke="#006878" strokeWidth="1.5" />
-
-            {/* All tick marks and labels */}
-            <g>{ticks}</g>
-
-            {/* Center crosshair lines */}
-            <line x1={cx - 14} y1={cy} x2={cx + 14} y2={cy}
-                stroke="#006878" strokeWidth="0.8" />
-            <line x1={cx} y1={cy - 14} x2={cx} y2={cy + 2}
-                stroke="#006878" strokeWidth="0.8" />
-
-            {/* Middle grip: drag here to move; drag anywhere else on the protractor to rotate it */}
-            {showGrip && (
-                <g data-part="grip" style={{ cursor: 'move' }}>
-                    <rect x={cx - 75} y={cy - 95} width={150} height={107} fill="rgba(0,0,0,0.001)" />
-                    <rect x={cx - 26} y={cy - 62} width={52} height={22} rx={11}
-                        fill="rgba(0, 104, 120, 0.12)" stroke="rgba(0, 104, 120, 0.45)" strokeWidth="1" />
-                    <text x={cx} y={cy - 46.5} textAnchor="middle" fontSize="11" fontWeight="700"
-                        fill="#006878" fontFamily="Arial, sans-serif"
-                        style={{ userSelect: 'none', pointerEvents: 'none' }}>
-                        ✥ move
-                    </text>
-                </g>
-            )}
+        <svg width={w} height={h} viewBox={`${-cx} ${-cy} ${w} ${h}`}
+            style={{ display: 'block', overflow: 'visible', userSelect: 'none', pointerEvents: 'none', filter: 'drop-shadow(2px 2px 5px rgba(0,0,0,0.15))' }}>
+            <path d={`M ${-R} 0 A ${R} ${R} 0 0 1 ${R} 0 Z`} fill="rgba(204,230,255,0.6)" stroke="#0284c7" strokeWidth={2}
+                style={{ pointerEvents: 'visiblePainted' }} />
+            {/* Invisible middle grip, as in Grade 8, so the move area also covers just below the baseline */}
+            <rect x={-PROTRACTOR_GRIP.halfWidth} y={PROTRACTOR_GRIP.top} width={2 * PROTRACTOR_GRIP.halfWidth}
+                height={PROTRACTOR_GRIP.bottom - PROTRACTOR_GRIP.top} fill="rgba(0,0,0,0.001)" style={{ pointerEvents: 'visiblePainted' }} />
+            <circle r={4} fill="rgba(240,69,69,0.45)" />
+            <g>{marks}</g>
         </svg>
     );
-};
-
-export default ProtractorSVG;
+}

@@ -1,161 +1,38 @@
-import React from 'react';
+import { PX_PER_CM, RULER_CM, RULER_H, RULER_HANDLE, RULER_W, RULER_ZERO_X } from '../instruments/geometry';
 
-interface RulerSVGProps {
-    width?: number;
-    height?: number;
-    className?: string;
-    /** Draw the orange rotate handle at the right end (tagged data-part="rotate"). */
-    showRotateHandle?: boolean;
-}
+const FONT = 'Roboto, Arial, sans-serif';
 
-const RulerSVG: React.FC<RulerSVGProps> = ({ 
-    width = 520, 
-    height = 70, 
-    className = '',
-    showRotateHandle = false
-}) => {
-    // Spacing: 30 pixels per cm, so 3 pixels per mm.
-    const ticks: React.ReactNode[] = [];
-
-    // Draw MM tick marks (150 mm total for 15 cm)
-    // 0 is at offset x = 15 px.
-    const offset = 15;
-    for (let mm = 0; mm <= 150; mm++) {
-        const mx = offset + mm * 3;
-        let tickH = 9;
-        let sw = 1;
-        let strokeColor = '#5d4037'; // brown for small ticks
-
-        if (mm % 10 === 0) {
-            tickH = 22;
-            sw = 2;
-            strokeColor = '#3e2723'; // deep brown for cm ticks
-        } else if (mm % 5 === 0) {
-            tickH = 15;
-            sw = 1.5;
-            strokeColor = '#3e2723'; // medium ticks
-        }
-
-        ticks.push(
-            <line 
-                key={`t-${mm}`} 
-                x1={mx} 
-                y1={0} 
-                x2={mx} 
-                y2={tickH} 
-                stroke={strokeColor} 
-                strokeWidth={sw} 
-            />
+/**
+ * The Grade 8 Geometrical Construction ruler, drawn in SVG at this lab's scale (30 px per cm).
+ * Ticks hang from the top edge, which is the measuring edge; the brown circle is the rotate handle.
+ */
+export default function RulerSVG() {
+    const marks: React.ReactNode[] = [];
+    for (let i = 0; i <= RULER_CM * 10; i++) {
+        const x = RULER_ZERO_X + (i * PX_PER_CM) / 10;
+        const isCm = i % 10 === 0;
+        const isHalfCm = i % 5 === 0 && !isCm;
+        marks.push(
+            <line key={`t${i}`} x1={x} y1={0} x2={x} y2={isCm ? 15 : isHalfCm ? 10 : 6}
+                stroke="#92400e" strokeWidth={isCm ? 2.5 : isHalfCm ? 1.5 : 0.8} />
         );
-
-        // Render number for CM ticks
-        if (mm % 10 === 0) {
-            const cmValue = mm / 10;
-            ticks.push(
-                <text 
-                    key={`num-${cmValue}`} 
-                    x={mx} 
-                    y={44} 
-                    textAnchor="middle" 
-                    fontSize="15" 
-                    fill="#3e2723" 
-                    fontWeight="bold" 
-                    fontFamily="Arial, sans-serif"
-                    style={{ userSelect: 'none' }}
-                >
-                    {cmValue}
-                </text>
+        if (isCm) {
+            marks.push(
+                <text key={`n${i}`} x={x} y={35} textAnchor="middle" fontFamily={FONT} fontWeight="bold"
+                    fontSize={16} fill="#78350f">{i / 10}</text>
             );
-
-            // CM label under 0 tick
-            if (cmValue === 0) {
-                ticks.push(
-                    <text 
-                        key="cm-label" 
-                        x={mx} 
-                        y={58} 
-                        textAnchor="middle" 
-                        fontSize="11" 
-                        fill="#795548" 
-                        fontWeight="bold" 
-                        fontFamily="Arial, sans-serif"
-                        style={{ userSelect: 'none' }}
-                    >
-                        cm
-                    </text>
-                );
-            }
         }
     }
 
     return (
-        <svg 
-            width={width} 
-            height={height} 
-            viewBox={`0 0 ${width} ${height}`} 
-            className={`drop-shadow-md ${className}`}
-            style={{ display: 'block', overflow: 'visible' }}
-        >
-            {/* Wooden Ruler Body - rx=6 ry=6 for rounded corners, beige fill, dark brown outline */}
-            <rect 
-                x="0" 
-                y="0" 
-                width={width} 
-                height={height} 
-                fill="#fdf6e2" 
-                rx="6" 
-                ry="6" 
-                stroke="#8b5a2b" 
-                strokeWidth="2.5" 
-            />
-            
-            {/* Top edge subtle highlight line */}
-            <rect 
-                x="0" 
-                y="0" 
-                width={width} 
-                height="3" 
-                fill="rgba(255,255,255,0.4)" 
-                rx="3" 
-            />
-
-            {/* Bottom edge subtle shadow line */}
-            <rect 
-                x="0" 
-                y={height - 4} 
-                width={width} 
-                height="4" 
-                fill="rgba(139,90,43,0.1)" 
-                rx="2" 
-            />
-
-            {/* Tick Marks & Text Group */}
-            <g>
-                {ticks}
-            </g>
-
-            {/* Rotation Handle (Circular Orange Grip) at the right end */}
-            {showRotateHandle && (
-                <g data-part="rotate" style={{ cursor: 'alias' }}>
-                    {/* Invisible, larger hit area so the handle is easy to catch with a finger */}
-                    <circle cx={width - 30} cy={height / 2} r={32} fill="rgba(0,0,0,0.001)" />
-                    <circle cx={width - 30} cy={height / 2} r={21} fill="rgba(249,115,22,0.15)" />
-                    <circle cx={width - 30} cy={height / 2} r={17} fill="#f97316" stroke="#c2410c" strokeWidth="2" />
-                    <text
-                        x={width - 30}
-                        y={height / 2 + 6}
-                        textAnchor="middle"
-                        fontSize="17"
-                        fill="white"
-                        fontWeight="bold"
-                        style={{ userSelect: 'none', pointerEvents: 'none', fontFamily: 'Arial, sans-serif' }}
-                    >
-                        ↻
-                    </text>
-                </g>
-            )}
+        <svg width={RULER_W} height={RULER_H} viewBox={`0 0 ${RULER_W} ${RULER_H}`}
+            style={{ display: 'block', overflow: 'visible', userSelect: 'none', filter: 'drop-shadow(2px 2px 5px rgba(0,0,0,0.2))' }}>
+            <rect x={0} y={0} width={RULER_W} height={RULER_H} rx={4}
+                fill="#fef3c7" stroke="#d97706" strokeWidth={1} opacity={0.9} />
+            <g>{marks}</g>
+            <text x={10} y={46} textAnchor="middle" fontFamily={FONT} fontWeight="bold" fontSize={12} fill="#78350f">cm</text>
+            <circle cx={RULER_HANDLE.x} cy={RULER_HANDLE.y} r={RULER_HANDLE.r}
+                fill="#b45309" stroke="#78350f" strokeWidth={1} opacity={0.8} style={{ cursor: 'alias' }} />
         </svg>
     );
-};
-
-export default RulerSVG;
+}
