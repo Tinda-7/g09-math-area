@@ -25,6 +25,10 @@ function SurfaceAreaPrisms({ markDone, activityMenu }: CommonProps) {
     const [rulerAngle, setRulerAngle] = useState(0);
     const [prismPos, setPrismPos] = useState({ x: 150, y: 150 });
 
+    /* Procedure progress: the first step whose inputs are still empty. */
+    const prismSteps = [inputB.trim() && inputH.trim(), inputTriArea.trim(), inputL.trim() && inputS.trim(), inputTwoTriArea.trim()];
+    const activeStep = prismSteps.findIndex(done => !done) === -1 ? 4 : prismSteps.findIndex(done => !done);
+
     const handleResetLayout = () => {
         setRulerPos({ x: 150, y: 680 });
         setRulerAngle(0);
@@ -102,7 +106,7 @@ function SurfaceAreaPrisms({ markDone, activityMenu }: CommonProps) {
                     <>Measure the <strong>length</strong> and <strong>width</strong> (slant edge) of each rectangular face.</>,
                     <>Calculate the <strong>area of two triangular faces</strong> by multiplying by 2.</>,
                     <>Add the area of the two triangular faces to the total area of the rectangular faces to find the <strong>Total SA</strong>.</>
-                ]} />
+                ]} active={activeStep} done={feedback === 'correct'} />
 
                 <div className="flex-1 w-full flex flex-col min-h-[780px]">
                     <div

@@ -236,6 +236,7 @@ export default function AreaSector({ markDone, activityMenu }: CommonProps) {
         setCurPath('');
         setSweepTotal(0);
         setMarkedPoints([]);
+        setRadiusMeasured(false);
         setProtractorPos({x:760, y:330});
         setProtractorAngle(0);
         startAngRef.current = null;
@@ -501,7 +502,10 @@ export default function AreaSector({ markDone, activityMenu }: CommonProps) {
         {id:3, label:'Drag the 360° Protractor to center, align 0° and measure the sector angle'},
         {id:4, label:'Enter your measurements in the calculations panel to verify'},
     ];
-    const stepActive = phase==='measure'? (showConfirm?2:1) : phase==='draw'?2 : phase==='measure_angle'?3 : 4;
+    /* Once the radius has been read off the ruler, step 1 stays ticked even if the compass moves on. */
+    const [radiusMeasured, setRadiusMeasured] = useState(false);
+    useEffect(() => { if (showConfirm) setRadiusMeasured(true); }, [showConfirm]);
+    const stepActive = phase==='measure' ? (radiusMeasured ? 2 : 1) : phase==='draw' ? 2 : phase==='measure_angle' ? 3 : 4;
 
     return (
         <div className="relative select-none flex flex-col flex-1 h-full min-h-[850px]">

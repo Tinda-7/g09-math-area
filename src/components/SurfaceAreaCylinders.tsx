@@ -20,6 +20,10 @@ function SurfaceAreaCylinders({ markDone, activityMenu }: CommonProps) {
     const [rulerAngle, setRulerAngle] = useState(0);
     const [cylPos, setCylPos] = useState({ x: 150, y: 150 });
 
+    /* Procedure progress: the slider has been used (sticky), the measurements are entered, verified. */
+    const [adjusted, setAdjusted] = useState(false);
+    const activeStep = !adjusted ? 0 : !(inputR.trim() && inputH.trim()) ? 1 : 2;
+
     const handleResetLayout = () => {
         setRulerPos({ x: 150, y: 680 });
         setRulerAngle(0);
@@ -74,7 +78,7 @@ function SurfaceAreaCylinders({ markDone, activityMenu }: CommonProps) {
                     <>Modify the <strong>Radius</strong> and <strong>Height</strong> using sliders.</>,
                     <>Measure the radius (from center of base) and vertical height.</>,
                     <>Calculate TSA = 2πr(h + r). Use π ≈ 3.142.</>
-                ]} />
+                ]} active={activeStep} done={feedback === 'correct'} />
 
                 <div className="flex-1 w-full flex flex-col min-h-[780px]">
                     <div
@@ -100,6 +104,7 @@ function SurfaceAreaCylinders({ markDone, activityMenu }: CommonProps) {
                                             type="range" min={item.min} max={item.max} value={item.val}
                                             onChange={e => {
                                                 item.setter(Number(e.target.value));
+                                                setAdjusted(true);
                                                 setFeedback(null);
                                             }}
                                             className={`flex-1 h-2 bg-slate-100 rounded-lg appearance-none cursor-pointer ${item.accent}`}

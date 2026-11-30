@@ -242,6 +242,7 @@ export default function AreaCircle({ markDone, activityMenu }: CommonProps) {
         setCurPath('');
         setSweepTotal(0);
         setMarkedPoints([]);
+        setRadiusMeasured(false);
         lastClickRef.current = null;
     };
 
@@ -400,7 +401,12 @@ export default function AreaCircle({ markDone, activityMenu }: CommonProps) {
         {id:4, label:'Record your radius.'},
         {id:5, label:'Calculate the area using the formula A = π × r².'},
     ];
-    const stepActive = phase==='measure'? (showConfirm?2:1) : phase==='draw'?3:5;
+    /* Once the radius has been read off the ruler, step 1 stays ticked even if the compass moves on. */
+    const [radiusMeasured, setRadiusMeasured] = useState(false);
+    useEffect(() => { if (showConfirm) setRadiusMeasured(true); }, [showConfirm]);
+    const stepActive = phase==='measure' || phase==='draw'
+        ? (!radiusMeasured && phase==='measure' ? 1 : markedPoints.length===0 ? 2 : 3)
+        : 5;
 
     return (
         <div className="relative select-none flex flex-col flex-1 h-full min-h-[850px]">

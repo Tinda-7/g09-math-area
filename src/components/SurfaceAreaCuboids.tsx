@@ -22,6 +22,10 @@ function SurfaceAreaCuboids({ markDone, activityMenu }: CommonProps) {
     const [rulerAngle, setRulerAngle] = useState(0);
     const [cuboidPos, setCuboidPos] = useState({ x: 150, y: 150 });
 
+    /* Procedure progress: the slider has been used (sticky), the measurements are entered, verified. */
+    const [adjusted, setAdjusted] = useState(false);
+    const activeStep = !adjusted ? 0 : !(inputL.trim() && inputW.trim() && inputH.trim()) ? 1 : 2;
+
     const handleResetLayout = () => {
         setRulerPos({ x: 150, y: 680 });
         setRulerAngle(0);
@@ -77,7 +81,7 @@ function SurfaceAreaCuboids({ markDone, activityMenu }: CommonProps) {
                     <>Adjust <strong>Length</strong>, <strong>Width</strong>, and <strong>Height</strong> using sliders.</>,
                     <>Measure each different edge using the ruler.</>,
                     <>Calculate TSA = 2(lw + wh + hl).</>
-                ]} />
+                ]} active={activeStep} done={feedback === 'correct'} />
 
                 <div className="flex-1 w-full flex flex-col min-h-[780px]">
                     <div
@@ -104,6 +108,7 @@ function SurfaceAreaCuboids({ markDone, activityMenu }: CommonProps) {
                                             type="range" min="2" max="10" value={item.val}
                                             onChange={e => {
                                                 item.setter(Number(e.target.value));
+                                                setAdjusted(true);
                                                 setFeedback(null);
                                             }}
                                             className={`flex-1 h-2 bg-slate-100 rounded-lg appearance-none cursor-pointer ${item.accent}`}
