@@ -1,11 +1,12 @@
 import { useState, useRef } from 'react';
 import { CommonProps } from '../types';
+import { PAPER, ProcedurePanel, CanvasToolbar, ResetButton } from './lab/LabKit';
 import CuboidSVG from './visualizations/CuboidSVG';
 import Draggable from './instruments/Draggable';
 import RulerInstrument from './instruments/RulerInstrument';
 
 
-function SurfaceAreaCubes({ markDone, navBtn }: CommonProps) {
+function SurfaceAreaCubes({ markDone, activityMenu }: CommonProps) {
     const [side, setSide] = useState(6);
 
     const [inputSide, setInputSide] = useState('');
@@ -62,61 +63,25 @@ function SurfaceAreaCubes({ markDone, navBtn }: CommonProps) {
         <div className="relative select-none flex flex-col flex-1 h-full min-h-[850px]">
 
             <div className="flex flex-col lg:flex-row gap-0 items-stretch flex-1">
-                <div className="w-full lg:w-72 flex-shrink-0 space-y-4">
-                    <div className="bg-white rounded-none p-6">
-                        <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
-                            Procedure
-                        </h3>
-                        <ul className="space-y-4 text-sm text-slate-600 leading-relaxed">
-                            <li className="flex gap-3">
-                                <span className="text-black font-bold">1.</span>
-                                <span>Modify the <strong>Side Length (a)</strong> using the slider.</span>
-                            </li>
-                            <li className="flex gap-3">
-                                <span className="text-black font-bold">2.</span>
-                                <span>Align the ruler with an edge to measure its length.</span>
-                            </li>
-                            <li className="flex gap-3">
-                                <span className="text-black font-bold">3.</span>
-                                <span>Calculate the total <strong>Surface Area</strong> using SA = 6a².</span>
-                            </li>
-                        </ul>
-                    </div>
-                </div>
+                <ProcedurePanel topic="Surface area of a cube" steps={[
+                    <>Modify the <strong>Side Length (a)</strong> using the slider.</>,
+                    <>Align the ruler with an edge to measure its length.</>,
+                    <>Calculate the total <strong>Surface Area</strong> using SA = 6a².</>
+                ]} />
 
                 <div className="flex-1 w-full flex flex-col min-h-[780px]">
                     <div
                         ref={workspaceRef}
-                        className="rounded-none relative overflow-hidden border border-slate-200 shadow-inner flex-1"
+                        className="relative overflow-hidden flex-1"
                         style={{
-                            backgroundColor:'#f8fffc',
-                            backgroundImage:[
-                                'linear-gradient(rgba(0,97,168,0.25) 1px, transparent 1px)',
-                                'linear-gradient(90deg, rgba(0,97,168,0.25) 1px, transparent 1px)',
-                                'linear-gradient(rgba(0,97,168,0.08) 1px, transparent 1px)',
-                                'linear-gradient(90deg, rgba(0,97,168,0.08) 1px, transparent 1px)'
-                            ].join(','),
-                            backgroundSize:'100px 100px, 100px 100px, 20px 20px, 20px 20px',
-                            backgroundPosition:'-1px -1px, -1px -1px, -1px -1px, -1px -1px'
+                            ...PAPER,
                         }}
                     >
-                        {/* Reset Layout Button */}
-                        <div className="absolute top-4 left-4 flex gap-2 z-50">
-                            <button
-                                onClick={handleResetLayout}
-                                className="bg-white/90 hover:bg-white text-slate-600 px-3 py-1.5 rounded text-xs font-bold shadow-sm border border-slate-200 flex items-center gap-1.5 transition-colors"
-                                title="Reset layout to default positions"
-                            >
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-                                    <path d="M3 3v5h5" />
-                                </svg>
-                                Reset
-                            </button>
-                        </div>
+                        {/* Canvas toolbar (template): Reset + Activities */}
+                        <CanvasToolbar><ResetButton onClick={handleResetLayout} />{activityMenu}</CanvasToolbar>
 
                         {/* Sliders Overlay */}
-                        <div className="absolute top-4 right-4 z-40 bg-white/90 backdrop-blur-sm border border-slate-200 rounded-none p-4 shadow-sm w-96">
+                        <div className="absolute top-14 right-4 z-40 bg-white/90 backdrop-blur-sm border border-slate-200 rounded-lg p-4 shadow-sm w-96">
                             <div className="space-y-4">
                                 <div className="flex items-center gap-4">
                                     <span className="text-sm font-semibold text-slate-700 w-24">Side Length</span>
@@ -126,16 +91,16 @@ function SurfaceAreaCubes({ markDone, navBtn }: CommonProps) {
                                             setSide(Number(e.target.value));
                                             setFeedback(null);
                                         }}
-                                        className="flex-1 h-2 bg-slate-100 rounded-none appearance-none cursor-pointer accent-blue-600"
+                                        className="flex-1 h-2 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-orange-500"
                                         style={{
-                                            background: `linear-gradient(to right, #3b82f6 0%, #3b82f6 ${(side - 2) / 8 * 100}%, #e2e8f0 ${(side - 2) / 8 * 100}%, #e2e8f0 100%)`
+                                            background: `linear-gradient(to right, #f97316 0%, #f97316 ${(side - 2) / 8 * 100}%, #e2e8f0 ${(side - 2) / 8 * 100}%, #e2e8f0 100%)`
                                         }}
                                     />
                                     <span className="text-xs font-mono font-bold w-20 text-slate-400 text-right flex items-center justify-end gap-1">
                                         {feedback === 'correct' ? (
                                             <span className="text-emerald-600 font-bold">🔓 {side} cm</span>
                                         ) : (
-                                            <span className="text-[#0061a8] font-bold" title="Verify results to unlock values">🔒 ? cm</span>
+                                            <span className="text-orange-700 font-bold" title="Verify results to unlock values">🔒 ? cm</span>
                                         )}
                                     </span>
                                 </div>
@@ -156,13 +121,15 @@ function SurfaceAreaCubes({ markDone, navBtn }: CommonProps) {
                     </div>
                 </div>
 
-                <div className="w-full lg:w-80 flex-shrink-0 space-y-6">
-                    <div className="bg-[#1e293b] rounded-none px-4 py-3 shadow-sm text-white relative overflow-hidden h-24 flex flex-col justify-center">
+                <div className="w-full lg:w-80 flex-shrink-0 bg-white border-l border-slate-200" style={{ fontFamily: 'Roboto, Arial, sans-serif' }}>
+                    <div style={{background:'#f8fafc',padding:'1rem',borderBottom:'0.0625rem solid #e2e8f0',fontWeight:700,color:'#0f172a',fontSize:'1.1rem'}}>CALCULATION</div>
+                    <div className="p-4 space-y-4">
+                    <div className="bg-orange-50 border border-orange-200 rounded-lg px-4 py-3 text-orange-900 flex flex-col justify-center">
                         <p className="text-[10px] font-bold uppercase tracking-[0.2em] opacity-70 mb-1">Formula</p>
                         <p className="text-base font-bold leading-tight">Surface Area = 6 × a²</p>
                     </div>
 
-                    <div className="bg-white border border-slate-100 rounded-none p-6 shadow-sm space-y-8">
+                    <div className="space-y-6">
                         {/* Measurements Section */}
                         <div className="space-y-4">
                             <h4 className="text-sm font-bold text-slate-800 tracking-tight">Measurements</h4>
@@ -173,9 +140,9 @@ function SurfaceAreaCubes({ markDone, navBtn }: CommonProps) {
                                         type="text" value={inputSide}
                                         placeholder="0.0"
                                         onChange={e => { setInputSide(e.target.value); setFeedback(null); }}
-                                        className="w-full bg-[#f8fbff] border border-[#dce9f8] rounded-none px-4 py-3 text-sm focus:outline-none focus:border-[#00aeef] transition-colors"
+                                        className="w-full bg-white border border-slate-300 rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-orange-500 transition-colors"
                                     />
-                                    <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[10px] font-bold text-[#b8d1eb]">cm</span>
+                                    <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">cm</span>
                                 </div>
                             </div>
                         </div>
@@ -190,7 +157,7 @@ function SurfaceAreaCubes({ markDone, navBtn }: CommonProps) {
                                     type="text" value={substitution}
                                     placeholder="e.g. 6 * 5^2"
                                     onChange={e => { setSubstitution(e.target.value); setFeedback(null); }}
-                                    className="w-full bg-[#f8fbff] border border-[#dce9f8] rounded-none px-4 py-3 text-sm focus:outline-none focus:border-[#00aeef] italic placeholder:text-slate-300"
+                                    className="w-full bg-white border border-slate-300 rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-orange-500 italic placeholder:text-slate-300"
                                 />
                             </div>
                         </div>
@@ -203,36 +170,36 @@ function SurfaceAreaCubes({ markDone, navBtn }: CommonProps) {
                                     type="text" value={userSA}
                                     placeholder="?"
                                     onChange={e => { setUserSA(e.target.value); setFeedback(null); }}
-                                    className="w-full bg-[#f8fbff] border border-[#dce9f8] rounded-none px-4 py-4 text-xl font-bold text-slate-800 focus:outline-none focus:border-[#00aeef] placeholder:text-slate-300 transition-colors"
+                                    className="w-full bg-white border border-slate-300 rounded-lg px-4 py-4 text-xl font-bold text-slate-800 focus:outline-none focus:border-orange-500 placeholder:text-slate-300 transition-colors"
                                 />
-                                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-bold text-[#00aeef]">cm²</span>
+                                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-bold text-orange-600">cm²</span>
                             </div>
                         </div>
 
                         <button
                             onClick={checkAnswer}
                             disabled={!userSA || !inputSide || !substitution}
-                            className="w-full py-4 bg-slate-200 text-slate-500 rounded-none font-bold hover:bg-[#00aeef] hover:text-white transition-all disabled:opacity-50 active:scale-[0.98] shadow-sm"
+                            className="w-full py-4 bg-orange-500 text-white rounded-lg font-bold hover:bg-orange-600 transition-all disabled:opacity-50 active:scale-[0.98] shadow-sm"
                         >
                             Verify Results
                         </button>
 
                         {feedback === 'correct' && (
-                            <div className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-none p-4 text-center">Correct!</div>
+                            <div className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-lg p-4 text-center">Correct!</div>
                         )}
                         {feedback === 'dim_wrong' && (
-                            <div className="text-xs font-bold text-rose-600 bg-rose-50 border border-rose-100 rounded-none p-4 text-center">Check measurement.</div>
+                            <div className="text-xs font-bold text-rose-600 bg-rose-50 border border-rose-100 rounded-lg p-4 text-center">Check measurement.</div>
                         )}
                         {feedback === 'sub_wrong' && (
-                            <div className="text-xs font-bold text-amber-600 bg-amber-50 border border-amber-100 rounded-none p-4 text-center">Formula substitution incorrect.</div>
+                            <div className="text-xs font-bold text-amber-600 bg-amber-50 border border-amber-100 rounded-lg p-4 text-center">Formula substitution incorrect.</div>
                         )}
                         {feedback === 'sa_wrong' && (
-                            <div className="text-xs font-bold text-amber-600 bg-amber-50 border border-amber-100 rounded-none p-4 text-center">Calculation error.</div>
+                            <div className="text-xs font-bold text-amber-600 bg-amber-50 border border-amber-100 rounded-lg p-4 text-center">Calculation error.</div>
                         )}
                     </div>
                 </div>
             </div>
-            <div className="mt-auto">{navBtn}</div>
+                </div>
         </div>
     );
 }

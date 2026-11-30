@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback, useEffect, PointerEvent as RPE } from 'react';
 import { CommonProps } from '../types';
+import { PAPER, ProcedurePanel, CanvasToolbar, ResetButton } from './lab/LabKit';
 import RulerInstrument from './instruments/RulerInstrument';
 import {
     PX_PER_CM as PIX_PER_CM, RULER_ZERO_X, Pt,
@@ -81,12 +82,12 @@ function CalcPanel({ radius, area, phase, setPhase, markDone }: { radius:number;
         }
     };
 
-    const blue = '#0061a8';
     const disabled = phase === 'measure' || phase === 'draw';
 
     return (
-        <div style={{width:240,flexShrink:0,borderRadius:0,overflow:'hidden',boxShadow:'0 4px 24px rgba(0,0,0,.13)',background:'#fff',display:'flex',flexDirection:'column'}}>
-            <div style={{background:blue,padding:'12px 16px',color:'#fff',height:96,display:'flex',flexDirection:'column',justifyContent:'center'}}>
+        <div style={{width:'18.5rem',minWidth:'18.5rem',flexShrink:0,background:'#fff',display:'flex',flexDirection:'column',borderLeft:'0.0625rem solid #e2e8f0',boxShadow:'-0.25rem 0 0.625rem rgba(0,0,0,0.02)',fontFamily:'Roboto, Arial, sans-serif'}}>
+            <div style={{background:'#f8fafc',padding:'1rem',borderBottom:'0.0625rem solid #e2e8f0',fontWeight:700,color:'#0f172a',fontSize:'1.1rem'}}>CALCULATION</div>
+            <div style={{background:'#fff7ed',border:'0.0625rem solid #fed7aa',borderRadius:'0.5rem',margin:'14px 14px 0',padding:'12px 16px',color:'#9a3412',display:'flex',flexDirection:'column',justifyContent:'center'}}>
                 <p style={{fontSize:10,fontWeight:700,letterSpacing:'1.5px',opacity:.85,margin:'0 0 4px'}}>FORMULA</p>
                 <p style={{fontSize:16,fontWeight:800,margin:'0 0 4px'}}>Area = π × r²</p>
                 <p style={{fontSize:11,opacity:.8,margin:0}}>π ≈ 3.142</p>
@@ -105,7 +106,7 @@ function CalcPanel({ radius, area, phase, setPhase, markDone }: { radius:number;
                                 placeholder={disabled ? 'Locked' : 'e.g. 6.0'}
                                 style={{
                                     width:'100%', boxSizing:'border-box', border:`1.5px solid ${feedback.radius === null ? '#e2e8f0' : feedback.radius ? '#22c55e' : '#ef4444'}`,
-                                    borderRadius:0, padding:'7px 10px', fontSize:13, outline:'none'
+                                    borderRadius:6, padding:'7px 10px', fontSize:13, outline:'none'
                                 }}
                             />
                             <span style={{position:'absolute', right:10, top:8, color:'#94a3b8', fontSize:11}}>cm</span>
@@ -129,7 +130,7 @@ function CalcPanel({ radius, area, phase, setPhase, markDone }: { radius:number;
                                 placeholder={disabled ? 'Locked' : 'e.g. 36.0'}
                                 style={{
                                     width:'100%', boxSizing:'border-box', border:`1.5px solid ${feedback.r2 === null ? '#e2e8f0' : feedback.r2 ? '#22c55e' : '#ef4444'}`,
-                                    borderRadius:0, padding:'7px 10px', fontSize:13, outline:'none'
+                                    borderRadius:6, padding:'7px 10px', fontSize:13, outline:'none'
                                 }}
                             />
                             <span style={{position:'absolute', right:10, top:8, color:'#94a3b8', fontSize:11}}>cm²</span>
@@ -151,7 +152,7 @@ function CalcPanel({ radius, area, phase, setPhase, markDone }: { radius:number;
                         placeholder={disabled ? 'Locked' : 'e.g. 3.142 × 6.0²'}
                         style={{
                             width:'100%', boxSizing:'border-box', border:`1.5px solid ${feedback.calc === null ? '#e2e8f0' : feedback.calc ? '#22c55e' : '#ef4444'}`,
-                            borderRadius:0, padding:'7px 10px', fontSize:13, outline:'none'
+                            borderRadius:6, padding:'7px 10px', fontSize:13, outline:'none'
                         }}
                     />
                 </div>
@@ -169,10 +170,10 @@ function CalcPanel({ radius, area, phase, setPhase, markDone }: { radius:number;
                                 placeholder={disabled ? 'Locked' : 'Calculate...'}
                                 style={{
                                     width:'100%', boxSizing:'border-box', border:`1.5px solid ${feedback.area === null ? '#e2e8f0' : feedback.area ? '#22c55e' : '#ef4444'}`,
-                                    borderRadius:0, padding:'7px 10px', fontSize:13, outline:'none'
+                                    borderRadius:6, padding:'7px 10px', fontSize:13, outline:'none'
                                 }}
                             />
-                            <span style={{position:'absolute', right:10, top:8, color:'#0288d1', fontSize:11, fontWeight:700}}>cm²</span>
+                            <span style={{position:'absolute', right:10, top:8, color:'#c2410c', fontSize:11, fontWeight:700}}>cm²</span>
                         </div>
                         {feedback.area !== null && (
                             <span style={{fontSize:16}}>{feedback.area ? '✅' : '❌'}</span>
@@ -196,9 +197,9 @@ function CalcPanel({ radius, area, phase, setPhase, markDone }: { radius:number;
 
                 <button onClick={verify} disabled={disabled || phase === 'done' || !radiusInp || !r2Inp || !calcInp || !areaInp}
                     style={{
-                        padding:'10px', borderRadius:0, border:'none', fontWeight:700, fontSize:13,
+                        padding:'10px', borderRadius:6, border:'none', fontWeight:700, fontSize:13,
                         cursor: disabled || phase === 'done' || !radiusInp || !r2Inp || !calcInp || !areaInp ? 'not-allowed' : 'pointer',
-                        background: disabled || phase === 'done' ? '#e2e8f0' : feedback.radius && feedback.r2 && feedback.area ? '#22c55e' : '#0ea5e9',
+                        background: disabled || phase === 'done' ? '#e2e8f0' : feedback.radius && feedback.r2 && feedback.area ? '#22c55e' : '#f97316',
                         color: disabled || phase === 'done' ? '#94a3b8' : '#fff', transition:'all .2s'
                     }}>
                     {phase === 'done' ? '✓ Verified!' : 'Verify Results'}
@@ -210,7 +211,7 @@ function CalcPanel({ radius, area, phase, setPhase, markDone }: { radius:number;
 
 /* ── Main Component ── */
 
-export default function AreaCircle({ markDone, navBtn }: CommonProps) {
+export default function AreaCircle({ markDone, activityMenu }: CommonProps) {
     const wsRef = useRef<HTMLDivElement>(null);
 
 
@@ -427,62 +428,29 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
         <div className="relative select-none flex flex-col flex-1 h-full min-h-[850px]">
             <div className="flex flex-col lg:flex-row gap-0 items-stretch flex-1">
                 {/* LEFT: Steps */}
-                <div className="w-full lg:w-72 flex-shrink-0 space-y-4">
-                    <div className="bg-white rounded-none p-6 h-full flex flex-col">
-                        <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
-                            Procedure
-                        </h3>
-                        <ul className="space-y-4 text-sm text-slate-600 leading-relaxed flex-1">
-                            {stepsInfo.map((s,i)=>(
-                                <li key={s.id} className="flex gap-3 transition-opacity duration-300" style={{ opacity: stepActive<s.id?.5:1 }}>
-                                    <span className="text-black font-bold">{i+1}.</span>
-                                    <span style={{ color: stepActive===s.id?'#c2410c':'#475569', fontWeight: stepActive===s.id?600:400 }}>{s.label}</span>
-                                </li>
-                            ))}
-                        </ul>
-
-                        {phase==='done'&&(
-                            <div className="bg-emerald-50 border border-emerald-200 rounded-none p-3 mt-4">
+                <ProcedurePanel topic="Area of a circle" steps={stepsInfo.map(s => s.label)}
+                    active={stepsInfo.findIndex(s => s.id === stepActive)} done={phase === 'done'}>
+                    {phase==='done'&&(
+                            <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 mt-4">
                                 <p className="m-0 mb-1 font-bold text-emerald-600 text-sm">✓ Circle Complete!</p>
                                 <p className="m-0 text-xs text-emerald-700">r = {radiusCm} cm<br/>A = {area.toFixed(2)} cm²</p>
                             </div>
                         )}
-                    </div>
-                </div>
+                </ProcedurePanel>
 
                 {/* CENTER: Workspace */}
                 <div className="flex-1 w-full flex flex-col min-h-[780px]">
                     <div ref={wsRef}
                         onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
-                        className="rounded-none relative overflow-hidden border border-slate-200 shadow-inner flex-1"
+                        className="relative overflow-hidden flex-1"
                         style={{
                             cursor:'default',
                             touchAction:'none',
-                            backgroundColor:'#f8fffc',
-                            backgroundImage:[
-                                'linear-gradient(rgba(0,97,168,0.25) 1px, transparent 1px)',
-                                'linear-gradient(90deg, rgba(0,97,168,0.25) 1px, transparent 1px)',
-                                'linear-gradient(rgba(0,97,168,0.08) 1px, transparent 1px)',
-                                'linear-gradient(90deg, rgba(0,97,168,0.08) 1px, transparent 1px)'
-                            ].join(','),
-                            backgroundSize:'100px 100px, 100px 100px, 20px 20px, 20px 20px',
-                            backgroundPosition:'-1px -1px, -1px -1px, -1px -1px, -1px -1px'
+                            ...PAPER,
                         }}>
 
-                    {/* Reset Layout Button */}
-                    <div className="absolute top-4 left-4 flex gap-2 z-50">
-                        <button
-                            onClick={handleReset}
-                            className="bg-white/90 hover:bg-white text-slate-600 px-3 py-1.5 rounded text-xs font-bold shadow-sm border border-slate-200 flex items-center gap-1.5 transition-colors"
-                            title="Reset layout to default positions"
-                        >
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-                                <path d="M3 3v5h5" />
-                            </svg>
-                            Reset
-                        </button>
-                    </div>
+                    {/* Canvas toolbar (template): Reset + Activities */}
+                        <CanvasToolbar><ResetButton onClick={handleReset} />{activityMenu}</CanvasToolbar>
 
                     {/* Ink layer + marked points */}
                     <svg style={{position:'absolute',inset:0,width:'100%',height:'100%',pointerEvents:'none',zIndex:5}}>
@@ -534,13 +502,13 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
 
                     {/* Draw hint */}
                     {phase==='draw' && sweepTotal<340 && (
-                        <div style={{position:'absolute',top:14,left:'50%',transform:'translateX(-50%)',background:'rgba(255,255,255,.9)',backdropFilter:'blur(4px)',border:'1.5px solid #e2e8f0',borderRadius:0,padding:'6px 16px',fontSize:12,fontWeight:600,color:'#475569',zIndex:25,pointerEvents:'none',whiteSpace:'nowrap'}}>
+                        <div style={{position:'absolute',top:14,left:'50%',transform:'translateX(-50%)',background:'rgba(255,255,255,.9)',backdropFilter:'blur(4px)',border:'1.5px solid #e2e8f0',borderRadius:6,padding:'6px 16px',fontSize:12,fontWeight:600,color:'#475569',zIndex:25,pointerEvents:'none',whiteSpace:'nowrap'}}>
                             ✏️ Drag the pencil leg or the black head round the needle to draw the circle ({Math.min(100,Math.round(sweepTotal/340*100))}%)
                         </div>
                     )}
 
                     {phase==='done' && (
-                        <div style={{position:'absolute',top:14,left:'50%',transform:'translateX(-50%)',background:'#f0fdf4',border:'1.5px solid #86efac',borderRadius:0,padding:'6px 16px',fontSize:13,fontWeight:700,color:'#16a34a',zIndex:25,pointerEvents:'none',whiteSpace:'nowrap'}}>
+                        <div style={{position:'absolute',top:14,left:'50%',transform:'translateX(-50%)',background:'#f0fdf4',border:'1.5px solid #86efac',borderRadius:6,padding:'6px 16px',fontSize:13,fontWeight:700,color:'#16a34a',zIndex:25,pointerEvents:'none',whiteSpace:'nowrap'}}>
                             ✓ Circle drawn! r = {radiusCm} cm
                         </div>
                     )}
@@ -550,7 +518,6 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
                 {/* RIGHT: CalcPanel */}
                 <CalcPanel radius={radiusDisplay} area={area} phase={phase} setPhase={setPhase} markDone={markDone} />
             </div>
-            <div className="mt-auto">{navBtn}</div>
         </div>
     );
 }
