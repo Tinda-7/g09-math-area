@@ -6,7 +6,7 @@ interface CompassSVGProps {
     style?: React.CSSProperties;
     pixelsPerCm?: number;
     rotation?: number; // Tilt angle in degrees, rotated around the pin tip
-    onRotateMouseDown?: (e: React.MouseEvent<SVGGElement>) => void;
+    onRotatePointerDown?: (e: React.PointerEvent<SVGGElement>) => void;
 }
 
 const CompassSVG: React.FC<CompassSVGProps> = ({ 
@@ -15,7 +15,7 @@ const CompassSVG: React.FC<CompassSVGProps> = ({
     style, 
     pixelsPerCm = 30, 
     rotation = 0,
-    onRotateMouseDown
+    onRotatePointerDown
 }) => {
     // The radius is provided in 'cm' units (e.g., 5). We convert to pixels.
     const pixelRadius = radius * pixelsPerCm;
@@ -116,11 +116,11 @@ const CompassSVG: React.FC<CompassSVGProps> = ({
                     <line x1="-6" y1="-20" x2="6" y2="-20" stroke="#555" strokeWidth="1" />
 
                     {/* Free Rotation Handle (Orange Button) - Placed ON the hinge for a realistic look */}
-                    {onRotateMouseDown && (
+                    {onRotatePointerDown && (
                         <g 
                             transform="translate(0, 0)"
-                            onMouseDown={onRotateMouseDown}
-                            style={{ cursor: 'alias', pointerEvents: 'auto' }}
+                            onPointerDown={onRotatePointerDown}
+                            style={{ cursor: 'alias', pointerEvents: 'auto', touchAction: 'none' }}
                         >
                             <circle r="18" fill="rgba(249,115,22,0.15)" />
                             <circle r="15" fill="#f97316" stroke="#c2410c" strokeWidth="2" />

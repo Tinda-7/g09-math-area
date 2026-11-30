@@ -3,13 +3,14 @@ import React from 'react';
 interface ProtractorSVGProps {
     width?: number;
     height?: number;
-    onRotateMouseDown?: (e: React.MouseEvent) => void;
+    /** Draw the middle grip (tagged data-part="grip"); drag it to move, drag elsewhere to rotate. */
+    showGrip?: boolean;
 }
 
 const ProtractorSVG: React.FC<ProtractorSVGProps> = ({
     width = 340,
     height = 185,
-    onRotateMouseDown
+    showGrip = false
 }) => {
     const cx = width / 2;          // center X of the baseline
     const cy = height - 12;        // center Y sits near the bottom
@@ -133,27 +134,16 @@ const ProtractorSVG: React.FC<ProtractorSVGProps> = ({
             <line x1={cx} y1={cy - 14} x2={cx} y2={cy + 2}
                 stroke="#006878" strokeWidth="0.8" />
 
-            {/* Rotation Handle (Circular Orange Grip) - Positioned ON the plastic body for a realistic look */}
-            {onRotateMouseDown && (
-                <g 
-                    transform={`translate(${cx}, ${cy - outerR + 30})`}
-                    onMouseDown={onRotateMouseDown} 
-                    style={{ cursor: 'alias', pointerEvents: 'auto' }}
-                >
-                    {/* Outer glow/border ring */}
-                    <circle r="19" fill="rgba(249,115,22,0.15)" />
-                    {/* Orange circle */}
-                    <circle r="15" fill="#f97316" stroke="#c2410c" strokeWidth="2" />
-                    {/* Rotate symbol in center */}
-                    <text 
-                        y={5}
-                        textAnchor="middle" 
-                        fontSize="15" 
-                        fill="white" 
-                        fontWeight="bold" 
-                        style={{ userSelect: 'none', pointerEvents: 'none', fontFamily: 'Arial, sans-serif' }}
-                    >
-                        ↻
+            {/* Middle grip: drag here to move; drag anywhere else on the protractor to rotate it */}
+            {showGrip && (
+                <g data-part="grip" style={{ cursor: 'move' }}>
+                    <rect x={cx - 75} y={cy - 95} width={150} height={107} fill="rgba(0,0,0,0.001)" />
+                    <rect x={cx - 26} y={cy - 62} width={52} height={22} rx={11}
+                        fill="rgba(0, 104, 120, 0.12)" stroke="rgba(0, 104, 120, 0.45)" strokeWidth="1" />
+                    <text x={cx} y={cy - 46.5} textAnchor="middle" fontSize="11" fontWeight="700"
+                        fill="#006878" fontFamily="Arial, sans-serif"
+                        style={{ userSelect: 'none', pointerEvents: 'none' }}>
+                        ✥ move
                     </text>
                 </g>
             )}

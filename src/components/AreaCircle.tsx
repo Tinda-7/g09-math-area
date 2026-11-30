@@ -1,17 +1,16 @@
-import { useState, useRef, useCallback, useEffect, MouseEvent as RME } from 'react';
+import { useState, useRef, useCallback, useEffect, PointerEvent as RPE } from 'react';
 import { CommonProps } from '../types';
 import CompassSVG from './visualizations/CompassSVG';
-import RulerSVG from './visualizations/RulerSVG';
+import RulerInstrument from './instruments/RulerInstrument';
+import {
+    PX_PER_CM as PIX_PER_CM, RULER_H, RULER_W, RULER_ZERO_X, Pt,
+    dist, isDoubleTap, rulerZero, TapMemo, toRulerLocal, capturePointer, releasePointer,
+} from './instruments/geometry';
 
-
-const PIX_PER_CM = 30;
-const RULER_W = 520;
-const RULER_H = 70;
+/** The compass needle snaps onto a marked point within this distance (px). */
+const NEEDLE_SNAP = 15;
 
 /* ── helpers ── */
-function dist(a: {x:number,y:number}, b: {x:number,y:number}) {
-    return Math.sqrt((a.x-b.x)**2 + (a.y-b.y)**2);
-}
 function snapR(px:number){ return Math.round(px/PIX_PER_CM*10)/10; } // snap to 0.1 cm
 
 /* ── CalcPanel ── */
@@ -207,31 +206,6 @@ function CalcPanel({ radius, area, phase, setPhase, markDone }: { radius:number;
     );
 }
 
-/* ── inline Ruler SVG ── */
-function InlineRuler({width}:{width:number}){
-    const ticks=[];
-    const cmsTotal=Math.floor((width-40)/PIX_PER_CM);
-    for(let i=0;i<=cmsTotal;i++){
-        const x=20+i*PIX_PER_CM;
-        ticks.push(<line key={`c${i}`} x1={x} y1={0} x2={x} y2={20} stroke="#555" strokeWidth={2}/>);
-        ticks.push(<text key={`t${i}`} x={x} y={34} textAnchor="middle" fontSize={11} fill="#555" fontWeight="bold">{i}</text>);
-        if(i<cmsTotal) for(let j=1;j<10;j++){
-            const mx=x+j*(PIX_PER_CM/10);
-            ticks.push(<line key={`m${i}-${j}`} x1={mx} y1={0} x2={mx} y2={j===5?12:6} stroke="#999" strokeWidth={1}/>);
-        }
-    }
-    return(
-        <svg width={width} height={RULER_H} style={{display:'block',filter:'drop-shadow(0 2px 4px rgba(0,0,0,.15))'}}>
-            <rect width={width} height={RULER_H} rx={0} fill="#fef3c7" stroke="#d97706" strokeWidth={2}/>
-            <rect width={width} height={5} rx={0} fill="#fbbf24"/>
-            <g transform="translate(0,4)">{ticks}</g>
-            <text x={width-40} y={RULER_H/2+5} fontSize={10} fill="#d97706" fontStyle="italic" opacity={.6}>cm</text>
-        </svg>
-    );
-}
-
-
-
 /* ── Main Component ── */
 
 export default function AreaCircle({ markDone, navBtn }: CommonProps) {
@@ -252,7 +226,7 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
     const [curPath,     setCurPath]     = useState('');
     const [sweepTotal,  setSweepTotal]  = useState(0);
     const [markedPoints, setMarkedPoints] = useState<{x:number;y:number;label:string}[]>([]);
-    const lastClickRef = useRef<{t:number;x:number;y:number}|null>(null);
+    const lastClickRef = useRef<TapMemo>(null);
 
     const handleReset = () => {
         setRulerPos({x:60, y:710});
@@ -269,132 +243,109 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
         lastClickRef.current = null;
     };
 
-    const dragRef = useRef<{who:'ruler'|'pin'|'pencil'|null, ox:number, oy:number}>({who:null,ox:0,oy:0});
-    const rotateDrag = useRef({ active: false, angleOffset: 0 });
+    const dragRef = useRef<{who:'pin'|'pencil'|null, ox:number, oy:number}>({who:null,ox:0,oy:0});
     const compassRotateDrag = useRef({ active: false, angleOffset: 0 });
     const lastAngRef = useRef<number|null>(null);
     const drawingRef = useRef(false);
 
-    const handleRotateMouseDown = (e: React.MouseEvent) => {
+    /* Compass head (orange hinge button): rotate the compass about its needle and draw. */
+    const handleCompassRotatePointerDown = (e: React.PointerEvent) => {
+        if (isAutoAnimating) return;
         e.stopPropagation();
         e.preventDefault();
-        const r = wsRef.current!.getBoundingClientRect();
-        const mouseAngle = Math.atan2(
-            e.clientY - r.top - rulerPos.y,
-            e.clientX - r.left - rulerPos.x
-        ) * (180 / Math.PI);
-        rotateDrag.current = { active: true, angleOffset: rulerAngle - mouseAngle };
-    };
-
-    const handleRotateMouseMove = useCallback((e: globalThis.MouseEvent) => {
-        if (!rotateDrag.current.active) return;
-        const r = wsRef.current!.getBoundingClientRect();
-        const mouseAngle = Math.atan2(
-            e.clientY - r.top - rulerPos.y,
-            e.clientX - r.left - rulerPos.x
-        ) * (180 / Math.PI);
-        setRulerAngle(mouseAngle + rotateDrag.current.angleOffset);
-    }, [rulerPos.x, rulerPos.y, rulerAngle]);
-
-    const handleRotateMouseUp = useCallback(() => {
-        rotateDrag.current.active = false;
-        if (compassRotateDrag.current.active) {
-            compassRotateDrag.current.active = false;
-            setCurPath(p => {
-                if(p) setPaths(prev => [...prev, p]);
-                return '';
-            });
-        }
-    }, [setPaths]);
-
-    const handleCompassRotateMouseDown = (e: React.MouseEvent) => {
-        e.stopPropagation();
-        e.preventDefault();
-        const r = wsRef.current!.getBoundingClientRect();
-        const mouseAngle = Math.atan2(
-            e.clientY - r.top - pinPos.y,
-            e.clientX - r.left - pinPos.x
-        ) * (180 / Math.PI);
+        const p = toWS(e);
+        const mouseAngle = Math.atan2(p.y - pinPos.y, p.x - pinPos.x) * (180 / Math.PI);
         compassRotateDrag.current = { active: true, angleOffset: compassAngle - mouseAngle };
+        lastAngRef.current = Math.atan2(pencilPos.y - pinPos.y, pencilPos.x - pinPos.x);
         setCurPath(`M ${pencilPos.x.toFixed(1)} ${pencilPos.y.toFixed(1)}`);
     };
 
-    const handleCompassRotateMouseMove = useCallback((e: globalThis.MouseEvent) => {
+    const handleCompassRotateMove = useCallback((e: PointerEvent) => {
         if (!compassRotateDrag.current.active) return;
-        const r = wsRef.current!.getBoundingClientRect();
-        const mouseAngle = Math.atan2(
-            e.clientY - r.top - pinPos.y,
-            e.clientX - r.left - pinPos.x
-        ) * (180 / Math.PI);
+        const p = toWS(e);
+        const mouseAngle = Math.atan2(p.y - pinPos.y, p.x - pinPos.x) * (180 / Math.PI);
         const newAngle = mouseAngle + compassRotateDrag.current.angleOffset;
         setCompassAngle(newAngle);
 
-        // Also update pencilPos based on new compass angle
         const radiusPx = dist(pinPos, pencilPos);
         const rad = (newAngle * Math.PI) / 180;
-        const cp = {
-            x: pinPos.x + radiusPx * Math.cos(rad),
-            y: pinPos.y + radiusPx * Math.sin(rad)
-        };
+        const cp = { x: pinPos.x + radiusPx * Math.cos(rad), y: pinPos.y + radiusPx * Math.sin(rad) };
         setPencilPos(cp);
         setCurPath(p => p + ` L ${cp.x.toFixed(1)} ${cp.y.toFixed(1)}`);
-    }, [pinPos, pencilPos, compassAngle]);
+        // Drawing with the head counts towards the full turn, like drawing with the pencil.
+        if (phase === 'draw' && lastAngRef.current !== null) {
+            let da = rad - lastAngRef.current;
+            while (da > Math.PI) da -= 2 * Math.PI;
+            while (da < -Math.PI) da += 2 * Math.PI;
+            setSweepTotal(s => s + Math.abs(da) * 180 / Math.PI);
+        }
+        lastAngRef.current = rad;
+    }, [pinPos, pencilPos, phase]);
+
+    const handleCompassRotateUp = useCallback(() => {
+        if (!compassRotateDrag.current.active) return;
+        compassRotateDrag.current.active = false;
+        lastAngRef.current = null;
+        setCurPath(p => {
+            if (p) setPaths(prev => [...prev, p]);
+            return '';
+        });
+        if (phase === 'draw' && sweepTotal >= 340) setPhase('calculate');
+    }, [phase, sweepTotal]);
 
     useEffect(() => {
-        window.addEventListener('mousemove', handleRotateMouseMove);
-        window.addEventListener('mouseup', handleRotateMouseUp);
-        window.addEventListener('mousemove', handleCompassRotateMouseMove);
+        window.addEventListener('pointermove', handleCompassRotateMove);
+        window.addEventListener('pointerup', handleCompassRotateUp);
+        window.addEventListener('pointercancel', handleCompassRotateUp);
         return () => {
-            window.removeEventListener('mousemove', handleRotateMouseMove);
-            window.removeEventListener('mouseup', handleRotateMouseUp);
-            window.removeEventListener('mousemove', handleCompassRotateMouseMove);
+            window.removeEventListener('pointermove', handleCompassRotateMove);
+            window.removeEventListener('pointerup', handleCompassRotateUp);
+            window.removeEventListener('pointercancel', handleCompassRotateUp);
         };
-    }, [handleRotateMouseMove, handleRotateMouseUp, handleCompassRotateMouseMove]);
+    }, [handleCompassRotateMove, handleCompassRotateUp]);
 
-    const toWS = (e:{clientX:number,clientY:number}) => {
+    function toWS(e:{clientX:number,clientY:number}) {
         const r = wsRef.current!.getBoundingClientRect();
         return {x: e.clientX-r.left, y: e.clientY-r.top};
-    };
+    }
 
     /* compute spread in px from pin and pencil positions */
     const spreadPx = dist(pinPos, pencilPos);
     const radiusDisplay = phase==='measure'? snapR(spreadPx) : radiusCm;
     const area = Math.PI * radiusDisplay**2;
 
-    /* is pencil close to ruler? */
-    const checkPointOnRuler = (pp: {x:number, y:number}, yTol: number, minX: number) => {
-        const originX = rulerPos.x;
-        const originY = rulerPos.y + RULER_H/2;
-        const angleRad = (rulerAngle * Math.PI) / 180;
-        
-        const dx = pp.x - originX;
-        const dy = pp.y - originY;
-        
-        // Inverse rotation: un-rotate pp into ruler-local space
-        const localX = dx * Math.cos(-angleRad) - dy * Math.sin(-angleRad);
-        const localY = dx * Math.sin(-angleRad) + dy * Math.cos(-angleRad);
-        
-        return Math.abs(localY) <= yTol && localX >= minX && localX <= RULER_W;
+    /* is a point on the ruler? (works at any ruler angle; x is measured from the ruler's left edge) */
+    const checkPointOnRuler = (pp: Pt, yTol: number, minX: number) => {
+        const local = toRulerLocal(pp, rulerPos, rulerAngle);
+        return Math.abs(local.y) <= yTol && local.x >= minX && local.x <= RULER_W;
     };
-    const pencilOnRuler = (pp:{x:number,y:number}) => checkPointOnRuler(pp, RULER_H/2 + 20, 10);
+    const pencilOnRuler = (pp: Pt) => checkPointOnRuler(pp, RULER_H/2 + 20, 10);
 
-    /* snap pin world-pos to ruler's 0cm mark (offset 15px) in world space */
-    const get0cmWorldPos = () => {
-        const angleRad = (rulerAngle * Math.PI) / 180;
-        return {
-            x: rulerPos.x + 15 * Math.cos(angleRad),
-            y: rulerPos.y + RULER_H/2 + 15 * Math.sin(angleRad)
-        };
+    /* Move a point onto the ruler's centre line (the reading line), keeping its position along the ruler. */
+    const projectOntoRuler = (pp: Pt, minLocalX: number): Pt => {
+        const local = toRulerLocal(pp, rulerPos, rulerAngle);
+        const along = Math.max(local.x, minLocalX) - RULER_ZERO_X;
+        const a = (rulerAngle * Math.PI) / 180;
+        const z = rulerZero(rulerPos);
+        return { x: z.x + along * Math.cos(a), y: z.y + along * Math.sin(a) };
     };
 
-    /* pointer-events on the workspace div */
-    const onDown = useCallback((e: RME<HTMLDivElement>) => {
+    /* pointer events on the workspace: compass needle and pencil (the ruler handles its own) */
+    const onDown = useCallback((e: RPE<HTMLDivElement>) => {
         if(isAutoAnimating) return;
+        if(e.pointerType === 'mouse' && e.button !== 0) return;
         const pos = toWS(e);
         const t = (e.target as HTMLElement);
         const who = t.closest('[data-who]')?.getAttribute('data-who') as typeof dragRef.current.who;
-        if(!who) return;
+        if(!who) {
+            // Double-click / double-tap on the paper marks a point (A, B, C...).
+            if (isDoubleTap(lastClickRef, e)) {
+                setMarkedPoints(prev => [...prev, {x: pos.x, y: pos.y, label: String.fromCharCode(65 + prev.length)}]);
+            }
+            return;
+        }
         e.preventDefault();
+        capturePointer(wsRef.current, e.pointerId);
 
         if(who==='pencil' && phase==='draw') {
             drawingRef.current = true;
@@ -408,11 +359,11 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
             return;
         }
 
-        dragRef.current = {who, ox: pos.x-(who==='ruler'?rulerPos.x:who==='pin'?pinPos.x:pencilPos.x),
-                                oy: pos.y-(who==='ruler'?rulerPos.y:who==='pin'?pinPos.y:pencilPos.y)};
-    }, [phase, pinPos, pencilPos, rulerPos, radiusCm, isAutoAnimating]);
+        dragRef.current = {who, ox: pos.x-(who==='pin'?pinPos.x:pencilPos.x),
+                                oy: pos.y-(who==='pin'?pinPos.y:pencilPos.y)};
+    }, [phase, pinPos, pencilPos, radiusCm, isAutoAnimating]);
 
-    const onMove = useCallback((e: RME<HTMLDivElement>) => {
+    const onMove = useCallback((e: RPE<HTMLDivElement>) => {
         if(isAutoAnimating) return;
         const {who,ox,oy} = dragRef.current;
         if(!who) return;
@@ -421,25 +372,15 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
         const wsRect = wsRef.current!.getBoundingClientRect();
         const clamp = (val: number, min: number, max: number) => Math.max(min, Math.min(val, max));
 
-        if(who==='ruler') { 
-            let nx = pos.x - ox;
-            let ny = pos.y - oy;
-            nx = clamp(nx, 0, wsRect.width - RULER_W);
-            ny = clamp(ny, 0, wsRect.height - RULER_H);
-            setRulerPos({x:nx, y:ny}); 
-            return; 
-        }
-
         if(who==='pin') {
             let np = {x:pos.x-ox, y:pos.y-oy};
             np.x = clamp(np.x, 20, wsRect.width - 20);
             np.y = clamp(np.y, 250, wsRect.height - 20);
-            // Snap pin to the ruler's 0cm mark when dragged close (within 20px)
-            const zeroMark = get0cmWorldPos();
-            const dToZero = dist(np, zeroMark);
-            if(dToZero < 20) {
-                np = { x: zeroMark.x, y: zeroMark.y };
-            }
+            // Needle snaps to the ruler's 0 cm mark, or onto a marked point.
+            const zeroMark = rulerZero(rulerPos);
+            const mark = markedPoints.find(m => dist(np, m) < NEEDLE_SNAP);
+            if(dist(np, zeroMark) < 20) np = { ...zeroMark };
+            else if(mark) np = { x: mark.x, y: mark.y };
             const ang = Math.atan2(pencilPos.y-pinPos.y, pencilPos.x-pinPos.x);
             const r = dist(pinPos,pencilPos);
             setPinPos(np);
@@ -465,31 +406,30 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
                 setCurPath(p=>p+` L ${cp.x.toFixed(1)} ${cp.y.toFixed(1)}`);
                 setCompassAngle(ang * 180 / Math.PI);
             } else if(phase==='measure') {
-                const np = {x:pos.x-ox, y:pos.y-oy};
+                let np = {x:pos.x-ox, y:pos.y-oy};
                 np.x = clamp(np.x, 20, wsRect.width - 20);
                 np.y = clamp(np.y, 250, wsRect.height - 20);
-                /* if near ruler, snap Y to ruler surface */
+                /* near the ruler: put the pencil tip on the ruler's reading line, never left of the needle */
                 if(pencilOnRuler(np)){
-                    np.y = rulerPos.y + RULER_H/2;
-                    /* clamp X so it can't go left of pin on ruler */
-                    np.x = Math.max(pinPos.x, np.x);
+                    np = projectOntoRuler(np, toRulerLocal(pinPos, rulerPos, rulerAngle).x);
                 }
                 setPencilPos(np);
                 setCompassAngle(Math.atan2(np.y - pinPos.y, np.x - pinPos.x) * 180 / Math.PI);
             }
             return;
         }
-    }, [phase, pinPos, pencilPos, rulerPos, radiusCm, isAutoAnimating]);
+    }, [phase, pinPos, pencilPos, rulerPos, rulerAngle, radiusCm, isAutoAnimating, markedPoints]);
 
-    const onUp = useCallback(() => {
+    const onUp = useCallback((e: RPE<HTMLDivElement>) => {
         const {who} = dragRef.current;
+        releasePointer(wsRef.current, e.pointerId);
         if(who==='pencil' && phase==='draw' && drawingRef.current){
             drawingRef.current=false;
             if(curPath) { setPaths(p=>[...p,curPath]); setCurPath(''); }
             if(sweepTotal>=340){ setPhase('calculate'); }
         }
         dragRef.current={who:null,ox:0,oy:0};
-    }, [phase, curPath, sweepTotal, markDone]);
+    }, [phase, curPath, sweepTotal]);
 
     /* Auto 360° smooth animated draw sweep */
     const startAutoDraw = () => {
@@ -578,16 +518,11 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
                 {/* CENTER: Workspace */}
                 <div className="flex-1 w-full flex flex-col min-h-[780px]">
                     <div ref={wsRef}
-                        onMouseDown={onDown} onMouseMove={onMove} onMouseUp={onUp} onMouseLeave={onUp}
-                        onDoubleClick={(e) => {
-                            if(isAutoAnimating) return;
-                            const pos = toWS(e);
-                            const label = String.fromCharCode(65 + markedPoints.length); // A, B, C...
-                            setMarkedPoints(prev => [...prev, {x: pos.x, y: pos.y, label}]);
-                        }}
+                        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
                         className="rounded-none relative overflow-hidden border border-slate-200 shadow-inner flex-1"
                         style={{
                             cursor:'default',
+                            touchAction:'none',
                             backgroundColor:'#f8fffc',
                             backgroundImage:[
                                 'linear-gradient(rgba(0,97,168,0.25) 1px, transparent 1px)',
@@ -627,9 +562,14 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
                     </svg>
 
                     {/* Ruler */}
-                    <div data-who="ruler" style={{position:'absolute',left:rulerPos.x,top:rulerPos.y,cursor:'grab',zIndex:10, transform: `rotate(${rulerAngle}deg)`, transformOrigin: '0 50%'}}>
-                        <RulerSVG onRotateMouseDown={handleRotateMouseDown} width={RULER_W} height={RULER_H} />
-                    </div>
+                    <RulerInstrument
+                        pos={rulerPos}
+                        angle={rulerAngle}
+                        onPosChange={setRulerPos}
+                        onAngleChange={setRulerAngle}
+                        getContainer={() => wsRef.current}
+                        zIndex={10}
+                    />
 
                     {/* Compass – positioned so pin tip aligns with pinPos */}
                     {(() => {
@@ -653,7 +593,7 @@ export default function AreaCircle({ markDone, navBtn }: CommonProps) {
                                     radius={spreadPxDisplay / PIX_PER_CM} 
                                     pixelsPerCm={PIX_PER_CM}
                                     rotation={compassAngle}
-                                    onRotateMouseDown={handleCompassRotateMouseDown}
+                                    onRotatePointerDown={handleCompassRotatePointerDown}
                                 />
                             </div>
                         );
