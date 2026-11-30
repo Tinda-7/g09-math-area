@@ -3,11 +3,12 @@ import { CommonProps } from '../types';
 import { PAPER, ProcedurePanel, CanvasToolbar, ResetButton } from './lab/LabKit';
 import RulerInstrument from './instruments/RulerInstrument';
 import {
-    PX_PER_CM as PIX_PER_CM, RULER_ZERO_X, Pt,
-    angleDeg, capturePointer, dist, isDoubleTap, onRuler, releasePointer, rulerEdgePoint, rulerZero, TapMemo, toRulerLocal,
+    PX_PER_CM as PIX_PER_CM, Pt,
+    angleDeg, capturePointer, dist, isDoubleTap, onRuler, releasePointer, rulerZero, TapMemo, toRulerLocal,
 } from './instruments/geometry';
 import {
-    CompassView, DRAW_START_THRESHOLD, compassPartAt, pointAt, resizeGain, resizedRadius, rotatedAngle,
+    COMPASS_MAX_R, COMPASS_MIN_R, CompassView, DRAW_START_THRESHOLD, Sweep, compassPartAt, newSweep, pointAt,
+    resizeGain, resizedRadius, rotatedAngle, scribePath, sweepSpan, trackSweep,
 } from './instruments/Compass';
 
 /** The compass needle snaps onto a marked point within this distance (px). */
@@ -245,21 +246,21 @@ export default function AreaCircle({ markDone, activityMenu }: CommonProps) {
     };
 
     /*
-     * Compass drag, with the Grade 8 parts: needle leg (or anywhere on the compass) = move,
-     * pencil leg or wheel = open/close, black head = turn and draw, green handle = turn only,
-     * double-click / double-tap = flip. Once the radius is confirmed ('draw' phase) the
-     * pencil leg draws instead of resizing, so the confirmed radius can't be knocked off.
+     * The compass works exactly as in Grade 8 (Instruments.ts Compass.onDragStart/onDrag/onMouseUp):
+     * needle leg or anywhere else on it = move (needle snaps to points), pencil leg or wheel =
+     * open/close (pencil snaps to points), black head = turn and draw once it has moved 4 px,
+     * green handle = turn without drawing, double-click / double-tap = flip.
+     * The stroke is the exact arc swept (see trackSweep / scribePath). A full circle sets the
+     * activity's radius and moves it on to the calculation.
      */
     type Drag =
         | { mode: 'move'; ox: number; oy: number }
         | { mode: 'resize'; startR: number; axis: number; start: Pt; gain: number }
-        | { mode: 'turn'; draw: boolean; startPhi: number; startPointer: number; start: Pt }
-        | { mode: 'draw' };
+        | { mode: 'turn'; draw: boolean; startPhi: number; startPointer: number; start: Pt };
     const dragRef = useRef<Drag | null>(null);
     const compassTapRef = useRef<TapMemo>(null);
-    const lastAngRef = useRef<number|null>(null);
+    const sweepRef = useRef<Sweep>(newSweep());
     const drawingRef = useRef(false);
-    const drawRadiusRef = useRef(0);
     const [compassFlipped, setCompassFlipped] = useState(false);
     const [compassLabel, setCompassLabel] = useState(false);
     const [snapRing, setSnapRing] = useState<Pt|null>(null);
@@ -278,54 +279,10 @@ export default function AreaCircle({ markDone, activityMenu }: CommonProps) {
     const checkPointOnRuler = (pp: Pt, tol: number, minX: number) => onRuler(toRulerLocal(pp, rulerPos, rulerAngle), tol, minX);
     const pencilOnRuler = (pp: Pt) => checkPointOnRuler(pp, 20, 10);
 
-    /* Put a point on the ruler's measuring edge, keeping its position along the ruler. */
-    const projectOntoRuler = (pp: Pt, minLocalX: number): Pt =>
-        rulerEdgePoint(rulerPos, rulerAngle, Math.max(toRulerLocal(pp, rulerPos, rulerAngle).x, minLocalX) - RULER_ZERO_X);
-
-    /* Start drawing the circle from the pencil's current position. */
-    /*
-     * Like Grade 8, the compass draws whenever the head is turned. If the radius hasn't been
-     * confirmed yet, starting to draw confirms the current opening (to the nearest mm).
-     * Returns false when the compass is too closed to draw.
-     */
-    const beginDraw = (tip: Pt): boolean => {
-        let r = radiusCm * PIX_PER_CM;
-        if (phase === 'measure') {
-            const cm = snapR(spreadPx);
-            if (cm < 0.5) return false;
-            setRadiusCm(cm);
-            setPhase('draw');
-            setSweepTotal(0);
-            setPaths([]);
-            r = cm * PIX_PER_CM;
-        }
-        drawRadiusRef.current = r;
-        drawingRef.current = true;
-        const ang = Math.atan2(tip.y-pinPos.y, tip.x-pinPos.x);
-        lastAngRef.current = ang;
-        const start = pointAt(pinPos, r, ang * 180 / Math.PI);
-        setPencilPos(start);
-        setCurPath(`M ${start.x.toFixed(1)} ${start.y.toFixed(1)}`);
-        setCompassLabel(true);
-        return true;
-    };
-
-    /* Move the pencil round the needle towards `pos`, drawing and counting the sweep. */
-    const drawTowards = (pos: Pt) => {
-        const r = drawRadiusRef.current;
-        const dx=pos.x-pinPos.x, dy=pos.y-pinPos.y;
-        const d=Math.sqrt(dx*dx+dy*dy)||r;
-        const cp = {x:pinPos.x+dx/d*r, y:pinPos.y+dy/d*r};
-        setPencilPos(cp);
-        const ang = Math.atan2(dy,dx);
-        if(lastAngRef.current!==null){
-            let da=ang-lastAngRef.current;
-            while(da>Math.PI) da-=2*Math.PI;
-            while(da<-Math.PI) da+=2*Math.PI;
-            setSweepTotal(p=>p+Math.abs(da)*180/Math.PI);
-        }
-        lastAngRef.current=ang;
-        setCurPath(p=>p+` L ${cp.x.toFixed(1)} ${cp.y.toFixed(1)}`);
+    /* Grade 8's snapToConstructionPoint: the nearest marked point within reach, if any. */
+    const snapToPoint = (p: Pt): Pt | null => {
+        const m = markedPoints.find(mp => dist(p, mp) < NEEDLE_SNAP);
+        return m ? { x: m.x, y: m.y } : null;
     };
 
     const onDown = useCallback((e: RPE<HTMLDivElement>) => {
@@ -341,6 +298,8 @@ export default function AreaCircle({ markDone, activityMenu }: CommonProps) {
         }
         e.preventDefault();
         capturePointer(wsRef.current, e.pointerId);
+        drawingRef.current = false;
+        sweepRef.current = newSweep();
 
         if (isDoubleTap(compassTapRef, e)) {
             // Flip: the needle and pencil swap places, as in Grade 8.
@@ -352,19 +311,17 @@ export default function AreaCircle({ markDone, activityMenu }: CommonProps) {
         }
 
         const phi = angleDeg(pinPos, pencilPos);
-        if ((part === 'pencil' || part === 'wheel') && phase === 'measure') {
+        if (part === 'pencil' || part === 'wheel') {
             dragRef.current = { mode: 'resize', startR: spreadPx, axis: phi, start: pos,
                 gain: resizeGain(part, pos, pinPos, pencilPos, compassFlipped) };
-            setCompassLabel(true);
-        } else if (part === 'pencil') {
-            if (beginDraw(pencilPos)) dragRef.current = { mode: 'draw' };
         } else if (part === 'handle' || part === 'silent-rotate') {
+            // The pencil only touches the paper once the head has really turned (onMove).
             dragRef.current = { mode: 'turn', draw: part === 'handle', startPhi: phi,
                 startPointer: angleDeg(pinPos, pos), start: pos };
-        } else if (part === 'needle' || part === 'move') {
+        } else {
             dragRef.current = { mode: 'move', ox: pos.x - pinPos.x, oy: pos.y - pinPos.y };
         }
-    }, [phase, pinPos, pencilPos, spreadPx, radiusCm, compassFlipped]);
+    }, [pinPos, pencilPos, spreadPx, compassFlipped]);
 
     const onMove = useCallback((e: RPE<HTMLDivElement>) => {
         const d = dragRef.current;
@@ -378,10 +335,7 @@ export default function AreaCircle({ markDone, activityMenu }: CommonProps) {
             let np = {x: clamp(pos.x-d.ox, 20, wsRect.width - 20), y: clamp(pos.y-d.oy, 20, wsRect.height - 20)};
             // Needle snaps to the ruler's 0 cm mark, or onto a marked point.
             const zeroMark = rulerZero(rulerPos);
-            const mark = markedPoints.find(m => dist(np, m) < NEEDLE_SNAP);
-            let snapped: Pt | null = null;
-            if(dist(np, zeroMark) < 20) snapped = { ...zeroMark };
-            else if(mark) snapped = { x: mark.x, y: mark.y };
+            const snapped = dist(np, zeroMark) < 20 ? { ...zeroMark } : snapToPoint(np);
             if (snapped) np = snapped;
             setSnapRing(snapped);
             setPinPos(np);
@@ -391,44 +345,48 @@ export default function AreaCircle({ markDone, activityMenu }: CommonProps) {
 
         if(d.mode === 'resize') {
             const r = resizedRadius(d.startR, d.axis, d.start, pos, d.gain);
-            let np = pointAt(pinPos, r, d.axis);
-            /* near the ruler: the pencil tip lands on the measuring edge, never left of the needle */
-            if(pencilOnRuler(np)) np = projectOntoRuler(np, toRulerLocal(pinPos, rulerPos, rulerAngle).x);
-            setPencilPos(np);
+            let tip = pointAt(pinPos, r, d.axis);
+            // Land the pencil exactly on a nearby point, e.g. to copy a length.
+            const snapped = snapToPoint(tip);
+            if (snapped && dist(pinPos, snapped) >= COMPASS_MIN_R && dist(pinPos, snapped) <= COMPASS_MAX_R) tip = snapped;
+            setSnapRing(snapped && tip === snapped ? snapped : null);
+            setPencilPos(tip);
+            setCompassLabel(true);
             return;
         }
 
-        if(d.mode === 'draw') { drawTowards(pos); return; }
-
         if(d.mode === 'turn') {
+            if (d.draw && !drawingRef.current && dist(pos, d.start) >= DRAW_START_THRESHOLD) {
+                drawingRef.current = true;
+                setCompassLabel(true);
+            }
+            // Close to the needle the pointer's angle swings wildly: hold still instead.
             const phi = rotatedAngle(d.startPhi, d.startPointer, pinPos, pos);
             if (phi === null) return;
-            const tip = pointAt(pinPos, spreadPx, phi);
-            if (d.draw) {
-                // The pencil touches the paper once the head has really turned.
-                if (!drawingRef.current) {
-                    if (dist(pos, d.start) < DRAW_START_THRESHOLD) return;
-                    if (!beginDraw(pencilPos)) { dragRef.current = { ...d, draw: false }; setPencilPos(tip); return; }
-                }
-                drawTowards(tip);
-            } else {
-                setPencilPos(tip);
+            setPencilPos(pointAt(pinPos, spreadPx, phi));
+            if (drawingRef.current) {
+                trackSweep(sweepRef.current, phi);
+                setCurPath(scribePath(pinPos, spreadPx, sweepRef.current));
+                setSweepTotal(sweepSpan(sweepRef.current));
             }
         }
-    }, [phase, pinPos, pencilPos, rulerPos, rulerAngle, radiusCm, spreadPx, markedPoints]);
+    }, [pinPos, pencilPos, rulerPos, spreadPx, markedPoints]);
 
     const onUp = useCallback((e: RPE<HTMLDivElement>) => {
         releasePointer(wsRef.current, e.pointerId);
         if(drawingRef.current){
-            drawingRef.current=false;
-            lastAngRef.current=null;
+            drawingRef.current = false;
             if(curPath) { setPaths(p=>[...p,curPath]); setCurPath(''); }
-            if(phase==='draw' && sweepTotal>=340){ setPhase('calculate'); }
+            // A full circle (allowing a little short of 360°) sets the radius and moves on.
+            if (sweepSpan(sweepRef.current) >= 340) {
+                setRadiusCm(snapR(spreadPx));
+                if (phase === 'measure' || phase === 'draw') setPhase('calculate');
+            }
         }
         dragRef.current=null;
         setCompassLabel(false);
         setSnapRing(null);
-    }, [phase, curPath, sweepTotal]);
+    }, [phase, curPath, spreadPx]);
 
 
     const pinToRuler = checkPointOnRuler(pinPos, 20, 0);
@@ -523,7 +481,7 @@ export default function AreaCircle({ markDone, activityMenu }: CommonProps) {
                     {/* Draw hint */}
                     {phase==='draw' && sweepTotal<340 && (
                         <div style={{position:'absolute',top:14,left:'50%',transform:'translateX(-50%)',background:'rgba(255,255,255,.9)',backdropFilter:'blur(4px)',border:'1.5px solid #e2e8f0',borderRadius:6,padding:'6px 16px',fontSize:12,fontWeight:600,color:'#475569',zIndex:25,pointerEvents:'none',whiteSpace:'nowrap'}}>
-                            ✏️ Drag the pencil leg or the black head round the needle to draw the circle ({Math.min(100,Math.round(sweepTotal/340*100))}%)
+                            ✏️ Turn the black head round the needle to draw the circle ({Math.min(100,Math.round(sweepTotal/340*100))}%)
                         </div>
                     )}
 

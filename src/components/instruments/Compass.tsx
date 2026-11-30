@@ -121,6 +121,45 @@ export function rotatedAngle(startPhi: number, startPointerDeg: number, pin: Pt,
     return startPhi + angleDeg(pin, p) - startPointerDeg;
 }
 
+/*
+ * The pencil's stroke, ported from Grade 8 (geo8 b43b5ee). The pencil's angle is accumulated a
+ * step at a time, each step the short way round, so a fast flick is still a turn and the
+ * ±180° wrap is seamless. The stroke is then the exact arc over min..max of that sweep, and a
+ * full turn becomes one closed circle. Joining pointer samples instead left straight chords on
+ * fast swings and stacked a new loop on every extra turn.
+ */
+export interface Sweep { start: number | null; last: number; now: number; min: number; max: number }
+
+export const newSweep = (): Sweep => ({ start: null, last: 0, now: 0, min: 0, max: 0 });
+
+/** Add the pencil's current angle (degrees, needle → pencil). */
+export function trackSweep(s: Sweep, angle: number): void {
+    if (s.start === null) { s.start = angle; s.last = angle; return; }
+    const step = ((angle - s.last + 540) % 360) - 180;
+    s.last = angle;
+    s.now += step;
+    s.min = Math.min(s.min, s.now);
+    s.max = Math.max(s.max, s.now);
+}
+
+export const sweepSpan = (s: Sweep) => s.max - s.min;
+
+/** SVG path of the stroke so far: the arc over the swept angles, a circle once it reaches 360°. */
+export function scribePath(centre: Pt, radius: number, s: Sweep): string {
+    if (s.start === null) return '';
+    const at = (deg: number) => pointAt(centre, radius, s.start! + deg);
+    const f = (p: Pt) => `${p.x.toFixed(2)} ${p.y.toFixed(2)}`;
+    const span = sweepSpan(s);
+    if (span >= 360) {
+        const a = pointAt(centre, radius, 0), b = pointAt(centre, radius, 180);
+        return `M ${f(a)} A ${radius} ${radius} 0 1 1 ${f(b)} A ${radius} ${radius} 0 1 1 ${f(a)} Z`;
+    }
+    const from = at(s.min), to = at(s.max);
+    if (span < 0.5) return `M ${f(from)} L ${f(to)}`;
+    // Angles grow clockwise on screen (y down), which is SVG's sweep-flag 1.
+    return `M ${f(from)} A ${radius} ${radius} 0 ${span > 180 ? 1 : 0} 1 ${f(to)}`;
+}
+
 export function pointAt(pin: Pt, radius: number, deg: number): Pt {
     const a = (deg * Math.PI) / 180;
     return { x: pin.x + radius * Math.cos(a), y: pin.y + radius * Math.sin(a) };

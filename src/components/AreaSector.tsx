@@ -4,11 +4,12 @@ import { PAPER, ProcedurePanel, CanvasToolbar, ResetButton } from './lab/LabKit'
 import ProtractorSVG, { PROTRACTOR_BOX, PROTRACTOR_GRIP } from './visualizations/ProtractorSVG';
 import RulerInstrument from './instruments/RulerInstrument';
 import {
-    PX_PER_CM as PIX_PER_CM, RULER_ZERO_X, Pt,
-    angleDeg, capturePointer, dist, isDoubleTap, onRuler, releasePointer, rulerEdgePoint, rulerZero, TapMemo, toRulerLocal,
+    PX_PER_CM as PIX_PER_CM, Pt,
+    angleDeg, capturePointer, dist, isDoubleTap, onRuler, releasePointer, rulerZero, TapMemo, toRulerLocal,
 } from './instruments/geometry';
 import {
-    CompassView, DRAW_START_THRESHOLD, compassPartAt, pointAt, resizeGain, resizedRadius, rotatedAngle,
+    COMPASS_MAX_R, COMPASS_MIN_R, CompassView, DRAW_START_THRESHOLD, Sweep, compassPartAt, newSweep, pointAt,
+    resizeGain, resizedRadius, rotatedAngle, scribePath, sweepSpan, trackSweep,
 } from './instruments/Compass';
 
 /** The compass needle snaps onto a marked point within this distance (px). */
@@ -218,7 +219,7 @@ export default function AreaSector({ markDone, activityMenu }: CommonProps) {
 
     const [paths,       setPaths]       = useState<string[]>([]);
     const [curPath,     setCurPath]     = useState('');
-    const [sweepTotal,  setSweepTotal]  = useState(0);
+    const [, setSweepTotal]  = useState(0);
     const [markedPoints, setMarkedPoints] = useState<{x:number;y:number;label:string}[]>([]);
 
     const handleReset = () => {
@@ -240,7 +241,6 @@ export default function AreaSector({ markDone, activityMenu }: CommonProps) {
         startAngRef.current = null;
         drawDirectionRef.current = 1;
         drawingRef.current = false;
-        lastAngRef.current = null;
     };
 
     // Protractor states
@@ -248,30 +248,31 @@ export default function AreaSector({ markDone, activityMenu }: CommonProps) {
     const [protractorAngle, setProtractorAngle] = useState(0);
 
     /*
-     * Pointer drags on the workspace. Compass parts follow Grade 8: needle leg (or anywhere on
-     * the compass) = move, pencil leg or wheel = open/close, black head = turn and draw, green
-     * handle = turn only, double-click / double-tap = flip. Once the radius is confirmed ('draw')
-     * the pencil leg draws instead of resizing. Protractor: middle grip moves, elsewhere rotates.
+     * Pointer drags on the workspace. The compass works exactly as in Grade 8 (Instruments.ts
+     * Compass): needle leg or anywhere else on it = move (needle snaps to points), pencil leg or
+     * wheel = open/close (pencil snaps to points), black head = turn and draw once it has moved
+     * 4 px, green handle = turn without drawing, double-click / double-tap = flip. The stroke is
+     * the exact arc swept (trackSweep / scribePath). An arc of 10° or more becomes the sector.
+     * Protractor: middle grip moves, elsewhere rotates.
      */
     type Drag =
         | { mode: 'move'; ox: number; oy: number }
         | { mode: 'resize'; startR: number; axis: number; start: Pt; gain: number }
         | { mode: 'turn'; draw: boolean; startPhi: number; startPointer: number; start: Pt }
-        | { mode: 'draw' }
         | { mode: 'protractor-move'; ox: number; oy: number }
         | { mode: 'protractor-turn'; offset: number };
     const dragRef = useRef<Drag | null>(null);
     const lastClickRef = useRef<TapMemo>(null);
     const compassTapRef = useRef<TapMemo>(null);
+    const sweepRef = useRef<Sweep>(newSweep());
     const [compassFlipped, setCompassFlipped] = useState(false);
     const [compassLabel, setCompassLabel] = useState(false);
     const [snapRing, setSnapRing] = useState<Pt|null>(null);
 
-    const lastAngRef = useRef<number|null>(null);
+    /* The finished sector: where its arc starts (radians) and which way it runs (Auto Draw uses these too). */
     const startAngRef = useRef<number|null>(null);
     const drawDirectionRef = useRef<number>(1);
     const drawingRef = useRef(false);
-    const drawRadiusRef = useRef(0);
 
     function toWS(e:{clientX:number,clientY:number}) {
         const r = wsRef.current!.getBoundingClientRect();
@@ -284,9 +285,11 @@ export default function AreaSector({ markDone, activityMenu }: CommonProps) {
     const checkPointOnRuler = (pp: Pt, tol: number, minX: number) => onRuler(toRulerLocal(pp, rulerPos, rulerAngle), tol, minX);
     const pencilOnRuler = (pp: Pt) => checkPointOnRuler(pp, 20, 10);
 
-    /* Put a point on the ruler's measuring edge, keeping its position along the ruler. */
-    const projectOntoRuler = (pp: Pt, minLocalX: number): Pt =>
-        rulerEdgePoint(rulerPos, rulerAngle, Math.max(toRulerLocal(pp, rulerPos, rulerAngle).x, minLocalX) - RULER_ZERO_X);
+    /* Grade 8's snapToConstructionPoint: the nearest marked point within reach, if any. */
+    const snapToPoint = (p: Pt): Pt | null => {
+        const m = markedPoints.find(mp => dist(p, mp) < NEEDLE_SNAP);
+        return m ? { x: m.x, y: m.y } : null;
+    };
 
     /* Protractor middle grip (centre-relative, unrotated): drag here to move. */
     const onProtractorGrip = (p: Pt) => {
@@ -295,76 +298,6 @@ export default function AreaSector({ markDone, activityMenu }: CommonProps) {
         const lx = dx * Math.cos(a) - dy * Math.sin(a);
         const ly = dx * Math.sin(a) + dy * Math.cos(a);
         return Math.abs(lx) <= PROTRACTOR_GRIP.halfWidth && ly >= PROTRACTOR_GRIP.top && ly <= PROTRACTOR_GRIP.bottom;
-    };
-
-    /* Start drawing the sector from the pencil's current position. */
-    /*
-     * Like Grade 8, the compass draws whenever the head is turned. If the radius hasn't been
-     * confirmed yet, starting to draw confirms the current opening (to the nearest mm).
-     * Returns false when it can't draw (compass too closed, or the sector is already drawn).
-     */
-    const beginDraw = (tip: Pt): boolean => {
-        if (phase !== 'measure' && phase !== 'draw') return false;
-        let r = radiusCm * PIX_PER_CM;
-        if (phase === 'measure') {
-            const cm = snapR(spreadPx);
-            if (cm < 0.5) return false;
-            setRadiusCm(cm);
-            setPhase('draw');
-            setSweepTotal(0);
-            setPaths([]);
-            startAngRef.current = null;
-            r = cm * PIX_PER_CM;
-        }
-        drawRadiusRef.current = r;
-        drawingRef.current = true;
-        const ang = Math.atan2(tip.y-pinPos.y, tip.x-pinPos.x);
-        lastAngRef.current = ang;
-        if (startAngRef.current === null) {
-            startAngRef.current = ang;
-            drawDirectionRef.current = 1;
-        }
-        const start = pointAt(pinPos, r, ang * 180 / Math.PI);
-        setPencilPos(start);
-        setCurPath(`M ${start.x.toFixed(1)} ${start.y.toFixed(1)}`);
-        setCompassLabel(true);
-        return true;
-    };
-
-    /* Move the pencil round the needle towards `pos`, drawing; a full turn completes the sector. */
-    const drawTowards = (pos: Pt) => {
-        const r = drawRadiusRef.current;
-        let curA = Math.atan2(pos.y-pinPos.y, pos.x-pinPos.x);
-        if(lastAngRef.current===null) return;
-        let diff = curA - lastAngRef.current;
-        if(diff>Math.PI) diff-=2*Math.PI;
-        if(diff<-Math.PI) diff+=2*Math.PI;
-        if (sweepTotal === 0 && Math.abs(diff) > 0.01) {
-            drawDirectionRef.current = diff > 0 ? 1 : -1;
-        }
-        const addedSweep = Math.abs(diff*180/Math.PI);
-        if(addedSweep <= 0.1) return;
-        let newSweep = sweepTotal + addedSweep;
-        if (newSweep >= 360) {
-            // Limit free draw to 360 degrees
-            newSweep = 360;
-            curA = startAngRef.current! + drawDirectionRef.current * (360 * Math.PI / 180);
-            setSweepTotal(newSweep);
-            const cp = {x:pinPos.x+Math.cos(curA)*r, y:pinPos.y+Math.sin(curA)*r};
-            setPencilPos(cp);
-            setCurPath(p=>p+` L ${cp.x.toFixed(1)} ${cp.y.toFixed(1)}`);
-            setActualAngle(360);
-            setSectorCenter({...pinPos});
-            setPhase('measure_angle');
-            drawingRef.current = false;
-            if(curPath) { setPaths(p=>[...p,curPath]); setCurPath(''); }
-            return;
-        }
-        setSweepTotal(newSweep);
-        lastAngRef.current = curA;
-        const cp = {x:pinPos.x+Math.cos(curA)*r, y:pinPos.y+Math.sin(curA)*r};
-        setPencilPos(cp);
-        setCurPath(p=>p+` L ${cp.x.toFixed(1)} ${cp.y.toFixed(1)}`);
     };
 
     const onDown = useCallback((e: RPE<HTMLDivElement>) => {
@@ -382,6 +315,8 @@ export default function AreaSector({ markDone, activityMenu }: CommonProps) {
         }
         e.preventDefault();
         capturePointer(wsRef.current, e.pointerId);
+        drawingRef.current = false;
+        sweepRef.current = newSweep();
 
         if (onProtractor) {
             dragRef.current = onProtractorGrip(pos)
@@ -400,19 +335,17 @@ export default function AreaSector({ markDone, activityMenu }: CommonProps) {
         }
 
         const phi = angleDeg(pinPos, pencilPos);
-        if ((part === 'pencil' || part === 'wheel') && phase === 'measure') {
+        if (part === 'pencil' || part === 'wheel') {
             dragRef.current = { mode: 'resize', startR: spreadPx, axis: phi, start: pos,
                 gain: resizeGain(part, pos, pinPos, pencilPos, compassFlipped) };
-            setCompassLabel(true);
-        } else if (part === 'pencil') {
-            if (beginDraw(pencilPos)) dragRef.current = { mode: 'draw' };
         } else if (part === 'handle' || part === 'silent-rotate') {
+            // The pencil only touches the paper once the head has really turned (onMove).
             dragRef.current = { mode: 'turn', draw: part === 'handle', startPhi: phi,
                 startPointer: angleDeg(pinPos, pos), start: pos };
-        } else if (part === 'needle' || part === 'move') {
+        } else {
             dragRef.current = { mode: 'move', ox: pos.x - pinPos.x, oy: pos.y - pinPos.y };
         }
-    }, [phase, pinPos, pencilPos, spreadPx, protractorPos, protractorAngle, radiusCm, isAutoAnimating, compassFlipped]);
+    }, [pinPos, pencilPos, spreadPx, protractorPos, protractorAngle, isAutoAnimating, compassFlipped]);
 
     const onMove = useCallback((e: RPE<HTMLDivElement>) => {
         if(isAutoAnimating) return;
@@ -445,10 +378,7 @@ export default function AreaSector({ markDone, activityMenu }: CommonProps) {
             let np = {x: clamp(pos.x-d.ox, 20, wsRect.width - 20), y: clamp(pos.y-d.oy, 20, wsRect.height - 20)};
             // Needle snaps to the ruler's 0 cm mark, or onto a marked point.
             const zeroMark = rulerZero(rulerPos);
-            const mark = markedPoints.find(m => dist(np, m) < NEEDLE_SNAP);
-            let snapped: Pt | null = null;
-            if(dist(np, zeroMark) < 20) snapped = { ...zeroMark };
-            else if(mark) snapped = { x: mark.x, y: mark.y };
+            const snapped = dist(np, zeroMark) < 20 ? { ...zeroMark } : snapToPoint(np);
             if (snapped) np = snapped;
             setSnapRing(snapped);
             setPinPos(np);
@@ -458,54 +388,54 @@ export default function AreaSector({ markDone, activityMenu }: CommonProps) {
 
         if(d.mode === 'resize') {
             const r = resizedRadius(d.startR, d.axis, d.start, pos, d.gain);
-            let np = pointAt(pinPos, r, d.axis);
-            /* near the ruler: the pencil tip lands on the measuring edge, never left of the needle */
-            if(pencilOnRuler(np)) np = projectOntoRuler(np, toRulerLocal(pinPos, rulerPos, rulerAngle).x);
-            setPencilPos(np);
+            let tip = pointAt(pinPos, r, d.axis);
+            // Land the pencil exactly on a nearby point, e.g. to copy a length.
+            const snapped = snapToPoint(tip);
+            if (snapped && dist(pinPos, snapped) >= COMPASS_MIN_R && dist(pinPos, snapped) <= COMPASS_MAX_R) tip = snapped;
+            setSnapRing(snapped && tip === snapped ? snapped : null);
+            setPencilPos(tip);
+            setCompassLabel(true);
             return;
         }
 
-        if(d.mode === 'draw') { if (drawingRef.current) drawTowards(pos); return; }
-
         if(d.mode === 'turn') {
+            if (d.draw && !drawingRef.current && dist(pos, d.start) >= DRAW_START_THRESHOLD) {
+                drawingRef.current = true;
+                setCompassLabel(true);
+            }
+            // Close to the needle the pointer's angle swings wildly: hold still instead.
             const phi = rotatedAngle(d.startPhi, d.startPointer, pinPos, pos);
             if (phi === null) return;
-            const tip = pointAt(pinPos, spreadPx, phi);
-            if (d.draw) {
-                // The pencil touches the paper once the head has really turned.
-                if (!drawingRef.current) {
-                    if (dist(pos, d.start) < DRAW_START_THRESHOLD) return;
-                    if (!beginDraw(pencilPos)) { dragRef.current = { ...d, draw: false }; setPencilPos(tip); return; }
-                }
-                drawTowards(tip);
-            } else {
-                setPencilPos(tip);
+            setPencilPos(pointAt(pinPos, spreadPx, phi));
+            if (drawingRef.current) {
+                trackSweep(sweepRef.current, phi);
+                setCurPath(scribePath(pinPos, spreadPx, sweepRef.current));
+                setSweepTotal(Math.min(360, sweepSpan(sweepRef.current)));
             }
         }
-    }, [phase, pinPos, pencilPos, rulerPos, rulerAngle, radiusCm, spreadPx, isAutoAnimating, sweepTotal, curPath, sectorCenter, markedPoints, protractorPos]);
+    }, [pinPos, pencilPos, rulerPos, spreadPx, isAutoAnimating, sectorCenter, markedPoints, protractorPos]);
 
     const onUp = useCallback((e: RPE<HTMLDivElement>) => {
         releasePointer(wsRef.current, e.pointerId);
-        if(phase==='draw' && drawingRef.current){
-            drawingRef.current=false;
+        if(drawingRef.current){
+            drawingRef.current = false;
             if(curPath) { setPaths(p=>[...p,curPath]); setCurPath(''); }
-
-            // Check if they drew a valid arc
-            if (sweepTotal >= 10) {
-                setActualAngle(Math.round(sweepTotal));
+            const s = sweepRef.current;
+            const span = Math.min(360, sweepSpan(s));
+            // An arc of 10° or more is the sector: its radius, start and angle go to the activity.
+            if ((phase === 'measure' || phase === 'draw') && span >= 10 && s.start !== null) {
+                setRadiusCm(snapR(spreadPx));
+                startAngRef.current = ((s.start + s.min) * Math.PI) / 180;
+                drawDirectionRef.current = 1;
+                setActualAngle(Math.round(span));
                 setSectorCenter({...pinPos});
                 setPhase('measure_angle');
-            } else {
-                // reset if too small
-                setSweepTotal(0);
-                setPaths([]); setCurPath('');
-                startAngRef.current = null;
             }
         }
         dragRef.current=null;
         setCompassLabel(false);
         setSnapRing(null);
-    }, [phase, curPath, sweepTotal, pinPos]);
+    }, [phase, curPath, spreadPx, pinPos]);
 
     const startAutoDraw = () => {
         if(phase!=='draw' || isAutoAnimating) return;
@@ -715,7 +645,7 @@ export default function AreaSector({ markDone, activityMenu }: CommonProps) {
                     {/* Draw hint */}
                     {phase==='draw' && (
                         <div style={{position:'absolute',top:14,left:'50%',transform:'translateX(-50%)',background:'rgba(255,255,255,.9)',backdropFilter:'blur(4px)',border:'1.5px solid #e2e8f0',borderRadius:6,padding:'6px 16px',fontSize:12,fontWeight:600,color:'#475569',zIndex:25,pointerEvents:'none',whiteSpace:'nowrap'}}>
-                            ✏️ Drag the pencil leg or the black head round the needle to draw a sector. Let go to finish.
+                            ✏️ Turn the black head round the needle to draw the sector's arc. Let go to finish.
                         </div>
                     )}
 
