@@ -96,13 +96,6 @@ function SurfaceAreaCubes({ markDone, activityMenu }: CommonProps) {
                                             background: `linear-gradient(to right, #f97316 0%, #f97316 ${(side - 2) / 8 * 100}%, #e2e8f0 ${(side - 2) / 8 * 100}%, #e2e8f0 100%)`
                                         }}
                                     />
-                                    <span className="text-xs font-mono font-bold w-20 text-slate-400 text-right flex items-center justify-end gap-1">
-                                        {feedback === 'correct' ? (
-                                            <span className="text-emerald-600 font-bold">🔓 {side} cm</span>
-                                        ) : (
-                                            <span className="text-orange-700 font-bold" title="Verify results to unlock values">🔒 ? cm</span>
-                                        )}
-                                    </span>
                                 </div>
                             </div>
                         </div>
