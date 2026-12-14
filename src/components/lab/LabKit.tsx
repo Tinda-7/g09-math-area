@@ -28,8 +28,9 @@ const panelHeader: CSSProperties = {
     fontFamily: FONT,
 };
 
-export function ProcedurePanel({ topic, steps, active, done, children }: {
+export function ProcedurePanel({ topic, steps, active, done, children, headerRight }: {
     topic: string;
+    headerRight?: ReactNode;
     steps: ReactNode[];
     active?: number;
     done?: boolean;
@@ -37,10 +38,10 @@ export function ProcedurePanel({ topic, steps, active, done, children }: {
 }) {
     return (
         <aside style={{
-            width: '18.5rem', minWidth: '18.5rem', background: 'white', display: 'flex', flexDirection: 'column',
+            width: 'var(--proc-w, 18.5rem)', minWidth: 'var(--proc-w, 18.5rem)', height: '100%', boxSizing: 'border-box', overflowY: 'auto', background: 'white', display: 'flex', flexDirection: 'column',
             borderRight: '0.0625rem solid #e2e8f0', boxShadow: '0.25rem 0 0.625rem rgba(0,0,0,0.02)', fontFamily: FONT,
         }}>
-            <div style={panelHeader}>PROCEDURE</div>
+            <div style={{ ...panelHeader, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.75rem 1rem' }}>PROCEDURE{headerRight}</div>
             <div style={{ borderBottom: '0.0625rem solid #f1f5f9' }}>
                 <div style={{ padding: '0.75rem 1rem', background: done ? '#f0fdf4' : '#fff7ed', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     {done
@@ -65,7 +66,8 @@ export function ProcedurePanel({ topic, steps, active, done, children }: {
                                     color: isActive ? 'white' : isPast ? '#f97316' : '#64748b',
                                     border: `0.0625rem solid ${isActive || isPast ? '#f97316' : '#cbd5e1'}`,
                                 }}>{isPast && !isActive ? '✓' : i + 1}</span>
-                                <span style={{
+                                {/* Only the current step is bold; key words in other steps stay plain until their turn. */}
+                                <span className="proc-step" style={{
                                     fontSize: isActive ? '1.08rem' : '0.9rem', lineHeight: isActive ? 1.5 : 1.35,
                                     fontWeight: isActive ? 700 : 400, color: '#000000', paddingTop: '0.125rem',
                                 }}>{step}</span>
@@ -74,28 +76,46 @@ export function ProcedurePanel({ topic, steps, active, done, children }: {
                     })}
                 </ol>
             </div>
+            <style>{'.proc-step strong, .proc-step b { font-weight: inherit; }'}</style>
             {children && <div style={{ padding: '1rem' }}>{children}</div>}
         </aside>
     );
 }
 
 /** Right panel with the same header strip as the procedure panel. */
-export function SidePanel({ title, children }: { title: string; children: ReactNode }) {
+export function SidePanel({ title, children, headerTop }: { title: string; children: ReactNode; headerTop?: ReactNode }) {
     return (
         <aside style={{
-            width: '18.5rem', minWidth: '18.5rem', background: 'white', display: 'flex', flexDirection: 'column',
+            width: 'var(--side-w, 18.5rem)', minWidth: 'var(--side-w, 18.5rem)', boxSizing: 'border-box', background: 'white', display: 'flex', flexDirection: 'column',
             borderLeft: '0.0625rem solid #e2e8f0', boxShadow: '-0.25rem 0 0.625rem rgba(0,0,0,0.02)', fontFamily: FONT,
         }}>
-            <div style={panelHeader}>{title}</div>
+            {headerTop
+                ? <div style={{ ...panelHeader, padding: '0.6rem 0.75rem 0.75rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{headerTop}</div>
+                    <div style={{ textAlign: 'center', marginTop: '0.5rem' }}>{title}</div>
+                </div>
+                : <div style={panelHeader}>{title}</div>}
             <div style={{ padding: '1rem', display: 'flex', flexDirection: 'column', gap: '1rem', overflowY: 'auto' }}>{children}</div>
         </aside>
     );
 }
 
-/** Top-right toolbar on the canvas, as in the template. */
-export function CanvasToolbar({ children }: { children: ReactNode }) {
+/** Top-left canvas button that hides or shows the procedure panel for a bigger working area. */
+export function ProcedureToggle({ open, onToggle, inline }: { open: boolean; onToggle: () => void; inline?: boolean }) {
     return (
-        <div style={{ position: 'absolute', top: '0.625rem', right: '0.625rem', display: 'flex', gap: '0.5rem', alignItems: 'center', zIndex: 60 }}>
+        <button type="button" onClick={onToggle} aria-pressed={!open}
+            title={open ? 'Hide the procedure panel for a bigger working area' : 'Show the procedure panel'}
+            style={{ ...toolBtn, ...(inline ? {} : { position: 'absolute' as const, top: '0.625rem', left: '0.625rem', zIndex: 60 }), flexShrink: 0, background: 'white', border: '0.0625rem solid #cbd5e1', color: '#334155', boxShadow: '0 0.125rem 0.25rem rgba(0,0,0,0.08)' }}>
+            <svg {...icon}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" />{open ? <path d="m16 10-2 2 2 2" /> : <path d="m14 10 2 2-2 2" />}</svg>
+            {open ? 'Hide procedure' : 'Show procedure'}
+        </button>
+    );
+}
+
+/** Top-right toolbar on the canvas, as in the template. */
+export function CanvasToolbar({ children, inline }: { children: ReactNode; inline?: boolean }) {
+    return (
+        <div style={{ ...(inline ? { marginLeft: 'auto', flexShrink: 0 } : { position: 'absolute' as const, top: '0.625rem', right: '0.625rem' }), display: 'flex', gap: '0.5rem', alignItems: 'center', zIndex: 60 }}>
             {children}
         </div>
     );
@@ -128,7 +148,10 @@ export function ActivityMenu({ items, current, completed, onSelect }: {
     onSelect: (id: string) => void;
 }) {
     const [open, setOpen] = useState(false);
+    const [hover, setHover] = useState<string | null>(null);
     const ref = useRef<HTMLDivElement>(null);
+    // The orange highlight follows the pointer (or keyboard focus); with neither, it marks the current activity.
+    const lit = hover ?? current;
     useEffect(() => {
         if (!open) return;
         const close = (e: PointerEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
@@ -141,7 +164,7 @@ export function ActivityMenu({ items, current, completed, onSelect }: {
     return (
         <div ref={ref} style={{ position: 'relative' }}>
             <button type="button" aria-label="Choose activity" aria-haspopup="menu" aria-expanded={open}
-                onClick={() => setOpen(o => !o)}
+                onClick={() => { setOpen(o => !o); setHover(null); }}
                 style={{ ...toolBtn, background: '#f97316', border: '0.0625rem solid #c2410c', color: 'white', boxShadow: '0 0.125rem 0.25rem rgba(0,0,0,0.12)' }}>
                 <svg {...icon} width={17} height={17}>
                     <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
@@ -151,21 +174,23 @@ export function ActivityMenu({ items, current, completed, onSelect }: {
                 <svg {...icon}><path d="m6 9 6 6 6-6" /></svg>
             </button>
             {open && (
-                <div role="menu" style={{
+                <div role="menu" onPointerLeave={() => setHover(null)} style={{
                     position: 'absolute', top: 'calc(100% + 0.25rem)', right: 0, minWidth: '13rem', background: 'white',
                     borderRadius: '0.5rem', padding: '0.25rem', zIndex: 1200, fontFamily: FONT,
                     boxShadow: '0 0.375rem 1rem rgba(0,0,0,0.08), 0 0.1875rem 0.375rem -0.25rem rgba(0,0,0,0.12)',
                 }}>
                     {items.map((it, i) => (
                         <button key={it.id} type="button" role="menuitem"
-                            onClick={() => { onSelect(it.id); setOpen(false); }}
+                            onClick={() => { onSelect(it.id); setOpen(false); setHover(null); }}
+                            onPointerEnter={() => setHover(it.id)} onFocus={() => setHover(it.id)} onBlur={() => setHover(null)}
+                            aria-current={it.id === current ? 'true' : undefined}
                             style={{
                                 width: '100%', textAlign: 'left', border: 'none', borderRadius: '0.25rem', cursor: 'pointer',
                                 padding: '0.3125rem 0.75rem', fontSize: '0.875rem', lineHeight: 1.57, fontFamily: FONT,
                                 display: 'flex', gap: '0.5rem', alignItems: 'center',
-                                background: it.id === current ? '#fff7ed' : 'transparent',
-                                color: it.id === current ? '#f97316' : 'rgba(0,0,0,0.88)',
-                                fontWeight: it.id === current ? 600 : 400,
+                                background: it.id === lit ? '#fff7ed' : 'transparent',
+                                color: it.id === lit ? '#f97316' : 'rgba(0,0,0,0.88)',
+                                fontWeight: it.id === lit ? 600 : 400,
                             }}>
                             <span style={{ flex: 1 }}>{i + 1}. {it.name}</span>
                             {completed.includes(it.id) && <span style={{ color: '#16a34a' }}>✓</span>}
@@ -189,3 +214,86 @@ export const measureClass = (ok: boolean) =>
 
 /** Green tick after a measurement label once it matches. */
 export const Tick = ({ ok }: { ok: boolean }) => (ok ? <span className="text-emerald-600 ml-1">✓</span> : null);
+
+/** Round chevron that hides (‹) or shows (›) the procedure panel. */
+export function PanelChevron({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+    return (
+        <button type="button" onClick={onToggle} aria-label={open ? 'Hide procedure' : 'Show procedure'} title={open ? 'Hide procedure' : 'Show procedure'}
+            style={{
+                width: '2rem', height: '2rem', flexShrink: 0, borderRadius: '0.5rem', border: '0.0625rem solid #e2e8f0', background: 'white',
+                color: '#334155', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0,
+                boxShadow: '0 0.0625rem 0.125rem rgba(0,0,0,0.06)',
+            }}>
+            <svg {...icon} width={18} height={18}>{open ? <path d="m15 18-6-6 6-6" /> : <path d="m9 18 6-6-6-6" />}</svg>
+        </button>
+    );
+}
+
+/**
+ * Top-left dropdown for choosing the shape (styled like the "Construction Instruments" button):
+ * shows the current shape; opens a scrollable list of the activity's shapes.
+ */
+export function ShapePicker({ items, current, onSelect }: { items: { id: string; name: string }[]; current: string; onSelect: (id: string) => void }) {
+    const [open, setOpen] = useState(false);
+    const [hover, setHover] = useState<string | null>(null);
+    const ref = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (!open) return;
+        const close = (e: PointerEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+        const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+        document.addEventListener('pointerdown', close);
+        document.addEventListener('keydown', esc);
+        return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', esc); };
+    }, [open]);
+    const cur = items.find(i => i.id === current) ?? items[0];
+    const lit = hover ?? current;
+    return (
+        <div ref={ref} style={{ position: 'relative' }}>
+            <button type="button" aria-haspopup="listbox" aria-expanded={open} onClick={() => { setOpen(o => !o); setHover(null); }}
+                style={{ ...toolBtn, height: '2.25rem', background: 'white', border: '0.0625rem solid #cbd5e1', color: '#0f172a', boxShadow: '0 0.125rem 0.25rem rgba(0,0,0,0.06)', fontWeight: 600, fontSize: '0.9rem' }}>
+                <svg {...icon} width={17} height={17}><circle cx="12" cy="12" r="9" /><path d="M12 3v9l6 4" /></svg>
+                {cur.name}
+                <svg {...icon}>{open ? <path d="m18 15-6-6-6 6" /> : <path d="m6 9 6 6 6-6" />}</svg>
+            </button>
+            {open && (
+                <div role="listbox" onPointerLeave={() => setHover(null)} style={{
+                    position: 'absolute', top: 'calc(100% + 0.25rem)', left: 0, minWidth: '100%', width: 'max-content', maxHeight: '15rem', overflowY: 'auto',
+                    background: 'white', borderRadius: '0.5rem', padding: '0.25rem', zIndex: 1200, fontFamily: FONT,
+                    boxShadow: '0 0.375rem 1rem rgba(0,0,0,0.1), 0 0.1875rem 0.375rem -0.25rem rgba(0,0,0,0.12)', border: '0.0625rem solid #e2e8f0',
+                }}>
+                    {items.map(it => (
+                        <button key={it.id} type="button" role="option" aria-selected={it.id === current}
+                            onClick={() => { onSelect(it.id); setOpen(false); setHover(null); }}
+                            onPointerEnter={() => setHover(it.id)} onFocus={() => setHover(it.id)} onBlur={() => setHover(null)}
+                            style={{
+                                width: '100%', textAlign: 'left', border: 'none', borderRadius: '0.25rem', cursor: 'pointer', display: 'block',
+                                padding: '0.4rem 0.75rem', fontSize: '0.9rem', fontFamily: FONT, whiteSpace: 'nowrap',
+                                background: it.id === lit ? '#fff7ed' : 'transparent', color: it.id === lit ? '#f97316' : 'rgba(0,0,0,0.88)', fontWeight: it.id === lit ? 600 : 400,
+                            }}>{it.name}</button>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}
+
+/** One labelled slider row for the slider card (no value shown: learners measure instead). */
+export function SliderRow({ label, min, max, step, value, onChange }: { label: string; min: number; max: number; step: number; value: number; onChange: (v: number) => void }) {
+    return (
+        <label style={{ display: 'grid', gridTemplateColumns: '5.5rem minmax(0, 1fr)', alignItems: 'center', gap: '0.5rem' }}>
+            <span style={{ fontSize: '0.75rem', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: '#334155', fontFamily: FONT }}>{label}</span>
+            <input type="range" aria-label={label} min={min} max={max} step={step} value={value} onChange={e => onChange(Number(e.target.value))}
+                style={{ width: '100%', minWidth: 0, margin: 0, accentColor: '#f97316' }} />
+        </label>
+    );
+}
+
+/** White card that groups a shape's sliders (sits under the Reset button). */
+export function SliderCard({ children }: { children: ReactNode }) {
+    return (
+        <div style={{
+            width: '14rem', boxSizing: 'border-box', background: 'rgba(255,255,255,0.96)', borderRadius: '0.625rem', padding: '0.45rem 0.7rem',
+            border: '0.0625rem solid #e2e8f0', boxShadow: '0 0.25rem 0.75rem rgba(15,23,42,0.08)', display: 'flex', flexDirection: 'column', gap: '0.3rem',
+        }}>{children}</div>
+    );
+}
